@@ -14,6 +14,8 @@ from datetime import date
 
 import httpx
 
+from .. import netpolicy
+
 from .. import config, db, teamintel
 from .openalex import BASE as OA, reconstruct_abstract
 
@@ -72,7 +74,7 @@ def add_openalex_works(team_id: str, works: list[dict], verified: bool) -> int:
 def ingest_openalex(team_id: str, since_year: int | None = None, client: httpx.Client | None = None, per_page: int = 50) -> dict:
     if not config.OPENALEX_API_KEY and client is None:
         raise RuntimeError("OPENALEX_API_KEY is not set (free key required by OpenAlex)")
-    c = client or httpx.Client(timeout=40, headers={"User-Agent": UA})
+    c = client or netpolicy.Client(timeout=40, headers={"User-Agent": UA})
     try:
         aid = resolve_openalex_author(team_id, c)
         if not aid:
@@ -107,7 +109,7 @@ def ingest_dblp(team_id: str, client: httpx.Client | None = None) -> dict:
         pids = teamintel.team_sources(con, team_id, "dblp_pid")
     if not pids:
         return {"new": 0, "note": "no dblp_pid configured"}
-    c = client or httpx.Client(timeout=40, headers={"User-Agent": UA}, follow_redirects=True)
+    c = client or netpolicy.Client(timeout=40, headers={"User-Agent": UA}, follow_redirects=True)
     new = 0
     try:
         for p in pids:
@@ -168,7 +170,7 @@ def ingest_serpapi(team_id: str, client: httpx.Client | None = None) -> dict:
         return {"new": 0, "note": "no scholar_user configured"}
     if not config.SERPAPI_KEY:
         return {"new": 0, "note": "SERPAPI_KEY not set; use import-scholar with the profile's export instead"}
-    c = client or httpx.Client(timeout=40)
+    c = client or netpolicy.Client(timeout=40)
     new = 0
     try:
         for u in users:
@@ -222,7 +224,7 @@ def add_s2_papers(team_id: str, papers: list[dict], confidence: str) -> int:
 
 
 def ingest_s2(team_id: str, client: httpx.Client | None = None, limit: int = 100) -> dict:
-    c = client or httpx.Client(timeout=40, headers=_s2_headers())
+    c = client or netpolicy.Client(timeout=40, headers=_s2_headers())
     try:
         with db.db() as con:
             known = teamintel.team_sources(con, team_id, "s2_author")
@@ -283,7 +285,7 @@ def ingest_crossref(team_id: str, client: httpx.Client | None = None, rows: int 
     if len(parts) < 2 or not pi.isascii():
         return {"new": 0, "note": "PI name is not 'Given Family' in ASCII; skipped"}
     given, family = parts[0], parts[-1]
-    c = client or httpx.Client(timeout=40, headers={"User-Agent": UA})
+    c = client or netpolicy.Client(timeout=40, headers={"User-Agent": UA})
     try:
         params = {"query.author": pi, "query.affiliation": "RIKEN", "rows": rows, "sort": "issued", "order": "desc",
                   "select": "title,author,issued,DOI,container-title,abstract"}

@@ -57,7 +57,7 @@ function tabbed(defs,start){const body=h('div'),bar=h('div',{class:'tabs'});let 
  draw();return h('div',{},bar,body)}
 
 /* ---- routing: #tab=companies&id=JP-7203 ---- */
-const TABS={match:'Match',prospects:'Prospects',companies:'Companies',teams:'Research teams',caps:'Capabilities',needs:'Needs',ai:'AI models',settings:'Settings',admin:'Status',manual:'Manual'};
+const TABS={match:'Match',prospects:'Prospects',search:'Search',matchmaking:'Matchmaking',companies:'Companies',teams:'Research teams',caps:'Capabilities',needs:'Needs',ai:'AI models',settings:'Settings',admin:'Status',manual:'Manual'};
 const VIEWS={};let cur='match',health={},HP=new URLSearchParams();
 function parseHash(){HP=new URLSearchParams(location.hash.slice(1));cur=TABS[HP.get('tab')]?HP.get('tab'):'match'}
 function go(tab,params={}){const p=new URLSearchParams({tab,...params}).toString();if(location.hash.slice(1)===p){parseHash();render()}else location.hash=p}  /* same address = refresh the view (no hashchange fires) */
@@ -69,7 +69,7 @@ async function chips(){try{health=await api('/api/health')}catch(e){return}const
   need.length?h('span',{class:'chip alert',title:'Open Settings',onclick:()=>go('settings')},'⚠ missing: '+need.join(', ')):null].filter(Boolean))}
 async function render(){const m=$('#main');nav();m.replaceChildren(...skeleton(2));try{const el=h('div');await VIEWS[cur](el);m.replaceChildren(...el.childNodes)}catch(e){m.replaceChildren(h('div',{class:'card err'},String(e)))}window.scrollTo(0,0)}
 async function boot(){parseHash();addEventListener('hashchange',()=>{parseHash();render()});addEventListener('keydown',e=>{if(e.key==='/'&&!/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)){const q=document.querySelector('input.q');if(q){e.preventDefault();q.focus()}}});
- await Promise.all([chips(),loadArch()]);render()}
+ await Promise.all([chips(),loadArch()]);if(typeof headerSearch==='function')headerSearch();render()}
 /* ---- Ask AI panel (used on companies, teams, matches): the person sees and edits exactly what will be sent ---- */
 
 /* Model picker: a <select> fed by the provider's own model list (name, context size, release date, price shown underneath). */

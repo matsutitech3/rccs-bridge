@@ -64,3 +64,16 @@ SERPAPI_KEY = os.getenv("SERPAPI_KEY", "")                  # optional: Google S
 TEAM_RECHECK_DAYS = int(os.getenv("TEAM_RECHECK_DAYS", "14"))
 TEAM_RECENT_MONTHS = int(os.getenv("TEAM_RECENT_MONTHS", "24"))
 S2_API_KEY = os.getenv("S2_API_KEY", "")  # optional free Semantic Scholar key (raises rate limits)
+
+# ---- Politeness towards external services (bridge/netpolicy.py) ----------------------------------------------
+NET_POLICY = _b("BRIDGE_NET_POLICY", True)               # per-host spacing + daily caps + back-off; switch off only in tests
+NET_MAX_WAIT_S = float(os.getenv("BRIDGE_NET_MAX_WAIT_S", "90"))   # a request that would have to wait longer than this is skipped until the next cycle
+
+# ---- Scheduler and matchmaking ----------------------------------------------------------------------------------
+TEAM_PAGES_DAYS = float(os.getenv("TEAM_PAGES_DAYS", "7"))          # re-read each team's own page
+TEAMS_PER_CYCLE = int(os.getenv("TEAMS_PER_CYCLE", "6"))            # teams refreshed per scheduler tick (spreads load over the day)
+MATCH_LIGHT_HOURS = float(os.getenv("MATCH_LIGHT_HOURS", "24"))     # lightweight all-pairs matching
+MATCH_PROMISING = float(os.getenv("MATCH_PROMISING", "0.35"))       # light score at or above which a pair is escalated (PLACEHOLDER: calibrate with replay)
+MATCH_DEEP_PER_DAY = int(os.getenv("MATCH_DEEP_PER_DAY", "8"))      # AI deep-dives started per day
+MATCH_DEEP_RECHECK_DAYS = int(os.getenv("MATCH_DEEP_RECHECK_DAYS", "30"))
+MATCH_TOP_TEAMS = int(os.getenv("MATCH_TOP_TEAMS", "5"))            # light pairs kept per company

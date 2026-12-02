@@ -1,4 +1,4 @@
-# R-CCS Bridge — Operating manual (v0.4.8, 2026-12-01)
+# R-CCS Bridge — Operating manual (v0.5.0, 2026-12-03)
 
 R-CCS Bridge matches R-CCS research assets (capability cards of each team) with industry needs and scores proposals. It runs on this PC in Docker and is used in the browser at **http://127.0.0.1:8080**. Nothing is ever sent to a company or a person; every external-facing output ends at a human decision.
 
@@ -19,6 +19,8 @@ That is the same as `rccs refresh`: it rebuilds the image from the files in the 
 | `rccs update C:\path\rccs-bridge-v0.4.zip` | Unpack a new version over this folder (keeps `.env`, backs up your `data\*.yaml`), then refresh. |
 | `rccs harvest` | Collect now: refresh all teams from public sources and run a company-discovery cycle. |
 | `rccs enrich` | Start company enrichment now (links, profile, news for the least recently enriched tracked companies) in the background. `rccs harvest` does this too. |
+| `rccs match` | Start team × company matchmaking now (light pass, then AI deep-dive of promising pairs) in the background. |
+| `rccs schedule` | Print every periodic job (last run, result, next due) and today's request count per external service. |
 | `rccs status` | Show health, counts and which keys are set. |
 | `rccs logs` | Last 80 log lines of the API and worker. |
 | `rccs backup` | Copy the database to `backup\bridge-YYYYMMDD-HHMM.db`. |
@@ -107,20 +109,53 @@ Privacy: keys are stored in the local database on this PC, never in the browser.
 
 Confidence: *high* = confirmed author or RIKEN affiliation in the record; *medium* = single plausible namesake or merged from several sources; *low* = name match only.
 
-## 6. Matching
+## 6. Search, periodic updates and matchmaking (new in v0.5)
+
+### The whole centre
+All 7 divisions and 43 teams and units of R-CCS are registered (`data\org.yaml`: one line per team or unit with leader, English name, page address). The eight teams with curated capability cards keep them. Every other team gets a **draft card built only from what its own R-CCS page says** (keywords and research summary); TRL, demonstrated scale and constraints are unknown and listed under *Needs PI input*. Draft cards are marked *draft from page* in the team list, never count as approved, and are never overwritten once a PI has approved or edited them. Japanese names are blank until you add them in `data\org.yaml` (`name_ja`). The "Other Teams and Units" and "Past" pages of the R-CCS site are not covered yet.
+
+### Search
+Type in the box at the top (or open **Search**). It searches teams and units, capability cards, harvested papers, companies, needs and company news, in English and Japanese. Words match as prefixes (`quant` finds *quantum*), Japanese is matched by pairs of characters (`気候` finds `気候モデル`), all words must appear; if no item contains them all, items with any word are shown and the page says so. The kind buttons narrow the search. Every hit shows **when that item was last updated**. CLI: `rccs` folder → `docker compose exec api python -m bridge.cli search "tensor network"`.
+
+### Periodic updates (worker)
+The worker runs these jobs by itself; **Status → Periodic updates** shows each one's last run time, result and next due time, lets you change the interval, disable it or **Run now**:
+
+| Job | Default | What it does |
+|---|---|---|
+| teams | every 1 h | A few teams per slice: team page (first run reads all pages once), then arXiv, Semantic Scholar, Crossref, OpenAlex, DBLP. The stalest teams go first; pages are re-read every 7 days, other sources every 14 days. |
+| companies | every 6 h | Company links, profile, financial reference data and news for the least recently updated tracked companies. |
+| discovery | every 6 h | Company need discovery (EDINET text, OpenAlex, web search). |
+| edinet | every 24 h | New EDINET filings (needs the key). |
+| universe | every 30 days | JPX and EDINET company lists. |
+| match_light / match_deep | every 24 h / 3 h | Matchmaking, see below. |
+| reindex | every 1 h | Rebuilds the search index of whatever changed. |
+
+Team and company cards show **updated … ago** (hover for the exact time); the team page lists the time of every source under *Sources → Per-source status*.
+
+### Not getting banned: rate limits
+Every request to an outside service passes a shared gate: a minimum gap between requests per host, a daily cap per host, and an automatic back-off after *429 / 503* (it honours the service's Retry-After, then waits 2, 4, 8 … minutes, up to 6 hours). Examples: arXiv one request per 3.2 s (400 a day), RIKEN pages one per 5 s (600 a day), Google/Bing news one per 15 s (150 a day), company websites one per 6 s. A job that reaches a cap or a back-off stops, is shown as **waiting**, and the affected items are retried within hours, not after their full re-check period. **Status → External services** shows today's use of every host and any back-off. Adjust a host in `data\ratelimits.yaml` (`hosts: {example.com: {min_interval: 10, daily: 100}}`), then `rccs restart`; the switch *Rate-limit external services* is in Settings → Schedule and should stay on.
+
+### Matchmaking: teams and units × companies
+- **Light pass** (daily, no AI, no network, seconds): every company that has real signals is scored against every team and unit: how much of the company's need profile the team's cards cover, text similarity, scaled by the strength of the company's best evidence. The best 5 teams per company are kept.
+- **Deep-dive** (every 3 h, within a budget of 8 a day): a pair at or above the promising threshold (default 0.35 of 1) that shares at least one problem archetype automatically gets the full match: the AI model you routed to the match tasks (heuristic if none is configured, upgraded automatically later), with proposed topic, quadrant and priority. Pairs are re-dug after 30 days.
+- The **Matchmaking** tab shows when the last light pass and deep-dive ran, the promising pairs, and each pair's own times. Star, mark *seen* or *dismiss* a pair: that is the human gate. The same pairs appear in each team's *Matchmaking* tab and each company's *Matching teams* tab.
+- Nothing here contacts a company or a PI. Scores, the threshold and the budget (Settings → Matchmaking) are placeholders until calibrated with replay evidence. Draft-only teams match on page text alone, so treat those pairs as weaker leads.
+- Matchmaking needs companies with **real** signals, which come from the EDINET key (Settings → Company sources) and the company discovery jobs. Until then the tab says no matches yet.
+
+## 7. Matching
 
 Match → choose a need (or write one) → **Run match**. You get the detected problem archetypes, a proposed R&D topic, composition of teams, plan, scores S/I/F/St and ranked teams. Rate each team 0–3 (this feeds evaluation). **Ask other models** gives second opinions. A company's *Match latest signal* button jumps here.
 
-## 7. Files and data
+## 8. Files and data
 
 | Path | Purpose |
 |---|---|
 | `.env` | Settings that need a restart (port, default LLM). Never overwritten by updates. |
-| `data\*.yaml` | Teams, capability cards, archetypes, tracking rules, search queries. Safe to edit; `rccs restart` to reload. `rccs update` backs them up to `data\_backup\<time>`. |
+| `data\*.yaml` | Teams and units (`org.yaml`), capability cards, archetypes, tracking rules, search queries, rate limits (`ratelimits.yaml`). Safe to edit; `rccs restart` to reload. `rccs update` backs them up to `data\_backup\<time>`. |
 | Docker volume `bridge-data` | The database (and saved keys). Use `rccs backup` before big changes. |
 | `docs\MANUAL.md` | This manual (also shown in the Manual tab). |
 
-## 8. Troubleshooting
+## 9. Troubleshooting
 
 | Symptom | Fix |
 |---|---|
@@ -131,9 +166,19 @@ Match → choose a need (or write one) → **Run match**. You get the detected p
 | AI provider `HTTP 404` | Wrong model name or base URL: press **↻ Fetch models** and choose from the list. |
 | Model drop-down says *Could not list models* | The key or URL is wrong, or the provider has no list endpoint. Check the message under the drop-down; choose **Other…** to type a name. |
 | Local LLM unreachable | Use `http://host.docker.internal:<port>/v1`; start llama-server with `--host 0.0.0.0`. |
+| Status shows a job as *waiting* | A service's daily cap or back-off was reached; nothing is wrong. It resumes by itself (see External services for the time). |
+| Matchmaking tab is empty | No company has real signals yet: set the EDINET key, run *Backfill financials* / discovery, then `rccs match`. |
 | Companies tab is empty | Status → *Download & load JPX + EDINET lists*. |
 
-## 9. What changed
+## 10. What changed
+
+### v0.5.0
+- **Whole centre**: all 7 divisions and 43 teams/units of R-CCS registered, with draft cards from their own pages for PI review (organisation read from the R-CCS website on 2026-12-03; verify before relying on leader names).
+- **Search** over teams, cards, papers, companies, needs and news (English and Japanese) with update times.
+- **Periodic updates** by a persistent scheduler, with update timestamps everywhere and per-host rate limits, daily caps and back-off.
+- **Matchmaking** of teams/units with companies: daily light pass, automatic AI deep-dive of promising pairs, timestamps, review states.
+- New commands `rccs match`, `rccs schedule`; new Settings groups *Matchmaking* and rate-limit options.
+- Not yet verified live: the new page-derived cards and rate-limit values against the real services; weights and the promising threshold are uncalibrated.
 
 ### v0.4.8
 - Company **capital** was shown 1,000,000 times too small (the EDINET code list is in millions of yen). Fixed at load and for existing rows (Toyota now ¥635 bn).

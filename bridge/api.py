@@ -8,7 +8,8 @@ from fastapi import Body, FastAPI, HTTPException
 from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse
 from fastapi.staticfiles import StaticFiles
 
-from . import __version__, aiproviders, archetypes, config, db, discovery, llm, matcher, mcp_core, settings, store, teamintel, universe
+from . import (__version__, aiproviders, archetypes, config, db, discovery, jobs, llm, matcher, matchmaker, mcp_core, netpolicy, org, scheduler, search, settings, store,
+               teamintel, universe)
 
 STATIC = Path(__file__).parent / "static"
 
@@ -311,7 +312,8 @@ def companies(q: str = "", tracked: bool | None = None, industry: str = "", size
            "(SELECT period FROM company_facts f WHERE f.company_id=c.id AND f.key='revenue' ORDER BY period DESC LIMIT 1) revenue_year,"
            "(SELECT value_num FROM company_facts f WHERE f.company_id=c.id AND f.key='employees' AND value_num IS NOT NULL ORDER BY period DESC LIMIT 1) employees,"
            "(SELECT COUNT(*) FROM company_links l WHERE l.company_id=c.id AND l.hidden=0 AND l.source<>'generated') n_links,"
-           "(SELECT substr(value_text,1,150) FROM company_facts f WHERE f.company_id=c.id AND f.key='description' ORDER BY source='wikipedia' DESC, source='site' DESC LIMIT 1) blurb "
+           "(SELECT substr(value_text,1,150) FROM company_facts f WHERE f.company_id=c.id AND f.key='description' ORDER BY source='wikipedia' DESC, source='site' DESC LIMIT 1) blurb,"
+           "(SELECT MAX(last_checked) FROM company_checks k WHERE k.company_id=c.id) last_update "
            "FROM companies c LEFT JOIN ("
            "SELECT company_id, SUM(synthetic=0) n_real, SUM(synthetic=1) n_syn, MIN(CASE WHEN synthetic=0 THEN grade END) best_grade, "
            "MAX(COALESCE(published, signal_date)) last_signal FROM needs WHERE company_id IS NOT NULL GROUP BY company_id) n ON n.company_id=c.id WHERE 1=1")
@@ -508,6 +510,82 @@ def labs_discover():
         return teampages.discover_labs()
     except Exception as e:
         raise HTTPException(502, f"could not fetch the R-CCS labs index: {e}")
+
+
+# ------------------------------------------------------------------------------------------------ organisation, search, schedule, matchmaking
+@app.get("/api/org")
+def org_tree():
+    """Divisions with their research teams and units (data/org.yaml)."""
+    return org.tree()
+
+
+@app.get("/api/search")
+def search_all(q: str = "", kinds: str = "", k: int = 40, per_kind: int = 8):
+    """Full-text search over teams/units, capability cards, research items, companies, needs and news. English and Japanese; adjacent-word AND, relaxed to OR if empty."""
+    if not q.strip():
+        return {"q": q, "groups": [], "total": 0, "terms": [], "relaxed": False, "took_ms": 0}
+    return search.search(q, [x for x in kinds.split(",") if x] or None, limit=min(k, 200), per_kind=min(per_kind, 50))
+
+
+@app.post("/api/search/reindex")
+def search_reindex():
+    return {"rebuilt": search.ensure_fresh(force=True), "state": search.status()}
+
+
+@app.get("/api/schedule")
+def schedule_status():
+    """Every periodic job with when it last ran and when it is next due, per-host usage of external services, search index state."""
+    return {"jobs": scheduler.status(), "hosts": netpolicy.status(), "search": search.status(), "running": jobs.status(), "policy_on": config.NET_POLICY,
+            "matchmaking": matchmaker.status()}
+
+
+@app.post("/api/schedule/{job}/run")
+def schedule_run(job: str):
+    if job not in scheduler.JOBS:
+        raise HTTPException(404, "unknown job")
+    return jobs.start("job:" + job, scheduler.run_job, job)
+
+
+@app.post("/api/schedule/{job}")
+def schedule_configure(job: str, body: dict = Body(...)):
+    try:
+        return scheduler.configure(job, body.get("enabled"), body.get("interval_hours"))
+    except KeyError:
+        raise HTTPException(404, "unknown job")
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+
+
+@app.get("/api/matchmaking")
+def matchmaking_status():
+    return matchmaker.status()
+
+
+@app.get("/api/matchmaking/pairs")
+def matchmaking_pairs(team: str = "", company: str = "", promising: bool = False, review: str = "", k: int = 100, min_score: float = 0.0):
+    return matchmaker.pairs(team, company, promising, review, min(k, 500), min_score)
+
+
+@app.post("/api/matchmaking/run")
+def matchmaking_run(body: dict = Body(default={})):
+    """stage: light | deep | both (default). Runs in the background; poll /api/schedule."""
+    stage = body.get("stage", "both")
+    if stage == "light":
+        return jobs.start("job:match_light", scheduler.run_job, "match_light")
+    if stage == "deep":
+        return jobs.start("job:match_deep", scheduler.run_job, "match_deep")
+    return jobs.start("matchmaking", matchmaker.run_cycle)
+
+
+@app.post("/api/matchmaking/review")
+def matchmaking_review(body: dict = Body(...)):
+    try:
+        ok = matchmaker.set_review(body["company_id"], body["team_id"], body["review"])
+    except (KeyError, ValueError) as e:
+        raise HTTPException(400, str(e))
+    if not ok:
+        raise HTTPException(404, "pair not found")
+    return {"ok": True}
 
 
 @app.post("/mcp")

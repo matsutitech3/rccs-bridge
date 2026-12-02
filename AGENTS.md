@@ -30,3 +30,8 @@ Weights and thresholds in `matcher.py`/`config.py` are placeholders: change them
 * **Every revision must ship a manual.** Update `docs/MANUAL.md` (served at `/api/manual` and in the Manual tab), copy it to `docs/manuals/MANUAL-v<version>.md`, keep the `rccs.bat` / `rccs.sh` one-command interface (`refresh|restart|update|harvest|status|logs|backup|stop`) working, bump `bridge/__version__` and the image tag in `docker-compose.yml`, and send the manual with the package.
 
 - Company enrichment sources must be fixture-tested, record their origin per fact/link, never store third-party article text, and never fetch a URL without `companyintel.safe_get` (public-host check + robots.txt + size cap).
+
+## v0.5 additions
+* `bridge/org.py` + `data/org.yaml` (7 divisions, 43 teams/units; seeded by `store.seed`), `teampages.draft_card` (page-derived DRAFT cards, `origin='page_auto'`, only for teams without curated cards, never over approved cards), `bridge/netpolicy.py`, `bridge/search.py` (FTS5, per-kind signature reindex), `bridge/scheduler.py` (persistent `schedule` table; worker only calls `tick()`), `bridge/matchmaker.py` (`pair_scores`, `match_runs`).
+* Invariants: every collector builds its client with `netpolicy.Client` (per-host gap, daily cap, 429/503 back-off, shared via the `host_limits` table); a `RateLimited` failure must not mark an item as checked for its full period (use `netpolicy.retry_stamp`); new external hosts get a line in `netpolicy.DEFAULTS`. Matchmaking never contacts anyone; `review` is the human gate; deep-dives respect `MATCH_DEEP_PER_DAY`. `rccs approve-all` skips `page_auto` cards. Search/matchmaking weights are placeholders pending replay calibration.
+

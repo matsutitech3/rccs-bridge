@@ -92,6 +92,29 @@ CREATE TABLE IF NOT EXISTS ai_providers(
   id TEXT PRIMARY KEY, label TEXT, kind TEXT, base_url TEXT, model TEXT, api_key TEXT, enabled INTEGER DEFAULT 1, notes TEXT, created_at REAL
 );
 CREATE TABLE IF NOT EXISTS ai_routing(task TEXT PRIMARY KEY, provider_id TEXT);
+CREATE TABLE IF NOT EXISTS divisions(id TEXT PRIMARY KEY, name_en TEXT, name_ja TEXT, url TEXT, sort INTEGER DEFAULT 0);
+CREATE TABLE IF NOT EXISTS host_limits(
+  host TEXT PRIMARY KEY, last_request REAL DEFAULT 0, day TEXT, n_today INTEGER DEFAULT 0, backoff_until REAL DEFAULT 0,
+  n_429 INTEGER DEFAULT 0, last_status INTEGER, updated_at REAL
+);
+CREATE TABLE IF NOT EXISTS schedule(
+  job TEXT PRIMARY KEY, interval_s REAL, last_start REAL, last_end REAL, last_status TEXT, last_detail TEXT, enabled INTEGER DEFAULT 1
+);
+CREATE TABLE IF NOT EXISTS pair_scores(
+  company_id TEXT NOT NULL, team_id TEXT NOT NULL, light_score REAL, coverage REAL, text_sim REAL, shared_json TEXT, n_signals INTEGER DEFAULT 0,
+  best_need_id INTEGER, promising INTEGER DEFAULT 0, light_at REAL, deep_status TEXT, deep_match_id INTEGER, deep_at REAL, deep_detail TEXT,
+  deep_score REAL, review TEXT DEFAULT 'new', PRIMARY KEY(company_id, team_id)
+);
+CREATE INDEX IF NOT EXISTS idx_pair_score ON pair_scores(light_score);
+CREATE INDEX IF NOT EXISTS idx_pair_team ON pair_scores(team_id, light_score);
+CREATE TABLE IF NOT EXISTS match_runs(
+  id INTEGER PRIMARY KEY AUTOINCREMENT, kind TEXT, started REAL, finished REAL, status TEXT, n_companies INTEGER DEFAULT 0, n_teams INTEGER DEFAULT 0,
+  n_pairs INTEGER DEFAULT 0, n_promising INTEGER DEFAULT 0, n_deep INTEGER DEFAULT 0, detail TEXT
+);
+CREATE VIRTUAL TABLE IF NOT EXISTS search_idx USING fts5(
+  kind UNINDEXED, ref UNINDEXED, title UNINDEXED, body UNINDEXED, url UNINDEXED, stamp UNINDEXED, tok, tokenize='unicode61'
+);
+CREATE TABLE IF NOT EXISTS search_state(kind TEXT PRIMARY KEY, signature TEXT, n INTEGER, built_at REAL);
 CREATE INDEX IF NOT EXISTS idx_cap_team ON capabilities(team_id);
 CREATE INDEX IF NOT EXISTS idx_comp_sec ON companies(sec_code);
 CREATE INDEX IF NOT EXISTS idx_comp_tracked ON companies(tracked);
@@ -126,7 +149,19 @@ NEEDS_EXTRA_COLUMNS = {"company_id": "TEXT", "kind": "TEXT", "signal_date": "TEX
 EVIDENCE_EXTRA_COLUMNS = {"abstract": "TEXT", "venue": "TEXT", "doi": "TEXT", "sources_json": "TEXT", "archetypes_json": "TEXT", "title_norm": "TEXT"}
 
 
+TEAMS_EXTRA_COLUMNS = {"kind": "TEXT DEFAULT 'team'", "division_id": "TEXT", "sub_en": "TEXT", "org_seen": "REAL"}
+CAP_EXTRA_COLUMNS = {"origin": "TEXT DEFAULT 'curated'", "source_url": "TEXT", "page_hash": "TEXT"}
+
+
 def _migrate(con) -> None:
+    have = {r[1] for r in con.execute("PRAGMA table_info(teams)")}
+    for col, typ in TEAMS_EXTRA_COLUMNS.items():
+        if col not in have:
+            con.execute(f"ALTER TABLE teams ADD COLUMN {col} {typ}")
+    have = {r[1] for r in con.execute("PRAGMA table_info(capabilities)")}
+    for col, typ in CAP_EXTRA_COLUMNS.items():
+        if col not in have:
+            con.execute(f"ALTER TABLE capabilities ADD COLUMN {col} {typ}")
     have = {r[1] for r in con.execute("PRAGMA table_info(needs)")}
     for col, typ in NEEDS_EXTRA_COLUMNS.items():
         if col not in have:

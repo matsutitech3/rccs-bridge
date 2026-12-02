@@ -5,6 +5,8 @@ import xml.etree.ElementTree as ET
 
 import httpx
 
+from .. import netpolicy
+
 from .. import db, store, teamintel
 
 NS = {"a": "http://www.w3.org/2005/Atom", "x": "http://arxiv.org/schemas/atom"}
@@ -47,7 +49,7 @@ def ingest_team(team_id: str, max_results: int = 25, client: httpx.Client | None
     with db.db() as con:
         t = con.execute("SELECT id, pi FROM teams WHERE id=?", (team_id,)).fetchone()
         aliases = [r["ref"] for r in con.execute("SELECT ref FROM team_sources WHERE team_id=? AND kind='alias'", (team_id,))]
-    c = client or httpx.Client(timeout=40, follow_redirects=True)
+    c = client or netpolicy.Client(timeout=40, follow_redirects=True)
     try:
         r = c.get(API, params={"search_query": author_query(t["pi"], aliases), "start": 0, "max_results": max_results,
                                "sortBy": "submittedDate", "sortOrder": "descending"})

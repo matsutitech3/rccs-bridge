@@ -1,0 +1,65 @@
+# R-CCS organisation: every research division, team and unit with its public page. Source: the official R-CCS research pages
+# (https://www.r-ccs.riken.jp/en/research/labs/ and the five division pages), read 2026-12-03. Leaders are as printed there; verify before relying on them.
+# `id` of the first eight teams is the id used by data/capabilities/*.yaml (curated cards). Every other entry gets an auto-drafted card from its own page
+# (status draft, origin page_auto) that its leader must confirm. Nothing here is invented: unknown fields stay empty.
+# kind: team | unit.  division: key of `divisions`.
+divisions:
+  - {id: sci-computing,    name_en: "Science of Computing",                                   url: "https://www.r-ccs.riken.jp/en/research/labs/"}
+  - {id: sci-by-computing, name_en: "Science by Computing",                                   url: "https://www.r-ccs.riken.jp/en/research/labs/"}
+  - {id: octd,   name_en: "Operations and Computer Technologies Division",                     url: "https://www.r-ccs.riken.jp/en/research/octd/"}
+  - {id: ddpd,   name_en: "HPC- and AI-driven Drug Development Platform Division",             url: "https://www.r-ccs.riken.jp/en/research/ddpd/"}
+  - {id: q-hpc,  name_en: "Quantum-HPC Hybrid Platform Division",                              url: "https://www.r-ccs.riken.jp/en/research/q-hpc/"}
+  - {id: aspd,   name_en: "AI for Science Platform Division",                                  url: "https://www.r-ccs.riken.jp/en/research/aspd/"}
+  - {id: nghpci, name_en: "Next-Generation HPC Infrastructure Development Division",           url: "https://www.r-ccs.riken.jp/en/research/nghpci/"}
+
+entries:
+  # ---- Science of Computing --------------------------------------------------------------------------------------------
+  - {id: sano-prt,       kind: team, division: sci-computing, leader: "Kentaro Sano",        name_en: "Processor Research Team",                                              url: "https://www.r-ccs.riken.jp/en/research/labs/prt/index.html"}
+  - {id: imamura-lpnct,  kind: team, division: sci-computing, leader: "Toshiyuki Imamura",   name_en: "Large-scale Parallel Numerical Computing Technology Research Team",    url: "https://www.r-ccs.riken.jp/en/research/labs/lpnctrt/index.html"}
+  - {id: kondo-nghpart,  kind: team, division: sci-computing, leader: "Masaaki Kondo",       name_en: "Next Generation High Performance Architecture Research Team",          url: "https://www.r-ccs.riken.jp/en/research/labs/nghpart/index.html"}
+  - {id: sato-hpbdrt,    kind: team, division: sci-computing, leader: "Kento Sato",          name_en: "High Performance Big Data Research Team",                              url: "https://www.r-ccs.riken.jp/en/research/labs/hpbdrt/index.html"}
+  - {id: wahib-hpais,    kind: team, division: sci-computing, leader: "Mohamed Wahib",       name_en: "High Performance Artificial Intelligence Systems Research Team",       url: "https://www.r-ccs.riken.jp/en/research/labs/hpaisrt/index.html"}
+  - {id: domke-sprt,     kind: team, division: sci-computing, leader: "Jens Domke",          name_en: "Supercomputing Performance Research Team",                             url: "https://www.r-ccs.riken.jp/en/research/labs/sprt/index.html"}
+  - {id: yamaguchi-lsdtrt, kind: team, division: sci-computing, leader: "Hirozumi Yamaguchi", name_en: "Large-Scale Digital Twin Research Team",                              url: "https://www.r-ccs.riken.jp/en/research/labs/lsdtrt/index.html"}
+  - {id: takefusa-hpcsssrt, kind: team, division: sci-computing, leader: "Atsuko Takefusa", name_en: "High Performance Cloud Systems and Secure Software Research Team",      url: "https://www.r-ccs.riken.jp/en/research/labs/hpcsssrt/index.html"}
+  # ---- Science by Computing --------------------------------------------------------------------------------------------
+  - {id: aoki-ftrt,      kind: team, division: sci-by-computing, leader: "Yasumichi Aoki",    name_en: "Field Theory Research Team",                                           url: "https://www.r-ccs.riken.jp/en/research/labs/ftrt/index.html"}
+  - {id: ito-desrt,      kind: team, division: sci-by-computing, leader: "Nobuyasu Ito",      name_en: "Discrete Event Simulation Research Team",                              url: "https://www.r-ccs.riken.jp/en/research/labs/desrt/index.html"}
+  - {id: nakajima-cmsrt, kind: team, division: sci-by-computing, leader: "Takahito Nakajima", name_en: "Computational Molecular Science Research Team",                        url: "https://www.r-ccs.riken.jp/en/research/labs/cmsrt/index.html"}
+  - {id: yunoki-cmasrt,  kind: team, division: sci-by-computing, leader: "Seiji Yunoki",      name_en: "Computational Materials Science Research Team",                        url: "https://www.r-ccs.riken.jp/en/research/labs/cmasrt/index.html"}
+  - {id: sugita-cb,      kind: team, division: sci-by-computing, leader: "Yuji Sugita",       name_en: "Computational Biophysics Research Team",                               url: "https://www.r-ccs.riken.jp/en/research/labs/cbrt/index.html"}
+  - {id: tomita-ccs,     kind: team, division: sci-by-computing, leader: "Hirofumi Tomita",   name_en: "Computational Climate Science Research Team",                          url: "https://www.r-ccs.riken.jp/en/research/labs/ccsrt/index.html"}
+  - {id: tsubokura-cpus, kind: team, division: sci-by-computing, leader: "Makoto Tsubokura",  name_en: "Complex Phenomena Unified Simulation Research Team",                   url: "https://www.r-ccs.riken.jp/en/research/labs/cpusrt/index.html"}
+  - {id: miyoshi-da,     kind: team, division: sci-by-computing, leader: "Takemasa Miyoshi",  name_en: "Data Assimilation Research Team",                                      url: "https://www.r-ccs.riken.jp/en/research/labs/dart/index.html"}
+  - {id: tama-csbrt,     kind: team, division: sci-by-computing, leader: "Florence Tama",     name_en: "Computational Structural Biology Research Team",                       url: "https://www.r-ccs.riken.jp/en/research/labs/csbrt/index.html"}
+  - {id: tomita-cdmrrt,  kind: team, division: sci-by-computing, leader: "Hirofumi Tomita",   name_en: "Computational Disaster Mitigation and Reduction Research Team",        url: "https://www.r-ccs.riken.jp/en/research/labs/cdmrrt/index.html"}
+  - {id: tsuneyuki-dmsrt, kind: team, division: sci-by-computing, leader: "Shinji Tsuneyuki", name_en: "Digital Materials Science Research Team",                              url: "https://www.r-ccs.riken.jp/en/research/labs/dmsrt/index.html"}
+  # ---- Operations and Computer Technologies Division -------------------------------------------------------------------
+  - {id: miura-fodt,     kind: unit, division: octd, leader: "Shin'ichi Miura",   name_en: "Facility Operations and Development Unit",   url: "https://www.r-ccs.riken.jp/en/research/octd/fodt/index.html"}
+  - {id: iguchi-sodt,    kind: unit, division: octd, leader: "Yuji Iguchi",       name_en: "System Operations and Development Unit",     url: "https://www.r-ccs.riken.jp/en/research/octd/sodt/index.html"}
+  - {id: murai-sdt,      kind: unit, division: octd, leader: "Hitoshi Murai",     name_en: "Software Development Technology Unit",       url: "https://www.r-ccs.riken.jp/en/research/octd/sdt/index.html"}
+  - {id: kai-dit,        kind: unit, division: octd, leader: "Toshihiko Kai",     name_en: "Data Integration Technology Unit",           url: "https://www.r-ccs.riken.jp/en/research/octd/dit/index.html"}
+  - {id: yamamoto-aot,   kind: unit, division: octd, leader: "Keiji Yamamoto",    name_en: "Advanced Operation Technologies Unit",       url: "https://www.r-ccs.riken.jp/en/research/octd/aot/index.html"}
+  - {id: matsuoka-aiotu, kind: unit, division: octd, leader: "Satoshi Matsuoka",  name_en: "AI Operation Technologies Unit",             url: "https://www.r-ccs.riken.jp/en/research/octd/aiotu/index.html"}
+  # ---- HPC- and AI-driven Drug Development Platform Division -----------------------------------------------------------
+  - {id: okuno-bciu,     kind: unit, division: ddpd, leader: "Yasushi Okuno",     name_en: "Biomedical Computational Intelligence Unit",          sub_en: "Medicine Unit",              url: "https://www.r-ccs.riken.jp/en/research/ddpd/bciu/index.html"}
+  - {id: ikeda-mcaaiu,   kind: unit, division: ddpd, leader: "Kazuyoshi Ikeda",   name_en: "Medicinal Chemistry Applied AI Unit",                 sub_en: "In silico screening",        url: "https://www.r-ccs.riken.jp/en/research/ddpd/mcaaiu/index.html"}
+  - {id: ikeguchi-mdciu, kind: unit, division: ddpd, leader: "Mitsunori Ikeguchi", name_en: "Molecular Design Computational Intelligence Unit",   sub_en: "Molecular simulation",       url: "https://www.r-ccs.riken.jp/en/research/ddpd/mdciu/index.html"}
+  - {id: okuno-aiddcu,   kind: unit, division: ddpd, leader: "Yasushi Okuno",     name_en: "AI-driven Drug Discovery Collaborative Unit",         sub_en: "Drug Discovery Unit",        url: "https://www.r-ccs.riken.jp/en/research/ddpd/aiddcu/index.html"}
+  # ---- Quantum-HPC Hybrid Platform Division ----------------------------------------------------------------------------
+  - {id: tsuji-hseu,     kind: unit, division: q-hpc, leader: "Miwako Tsuji",     name_en: "Quantum-HPC Hybrid Software Environment Unit",        url: "https://www.r-ccs.riken.jp/en/research/q-hpc/hseu/index.html"}
+  - {id: ito-qcsu,       kind: unit, division: q-hpc, leader: "Nobuyasu Ito",     name_en: "Quantum Computing Simulation Unit",                   url: "https://www.r-ccs.riken.jp/en/research/q-hpc/qcsu/index.html"}
+  - {id: miura-hpou,     kind: unit, division: q-hpc, leader: "Shin'ichi Miura",  name_en: "Quantum-HPC Hybrid Platform Operations Unit",         url: "https://www.r-ccs.riken.jp/en/research/q-hpc/hpou/index.html"}
+  # ---- AI for Science Platform Division --------------------------------------------------------------------------------
+  - {id: yokota-asfmrt,  kind: team, division: aspd, leader: "Rio Yokota",       name_en: "AI for Science Foundation Model Research Team",       sub_en: "Ai for Science Team",        url: "https://www.r-ccs.riken.jp/en/research/aspd/asfmrt/index.html"}
+  - {id: wahib-lopdu,    kind: unit, division: aspd, leader: "Mohamed Wahib",    name_en: "Learning Optimization Platform Development Unit",     sub_en: "AI-based Science Unit",      url: "https://www.r-ccs.riken.jp/en/research/aspd/lopdu/index.html"}
+  - {id: sato-dmpdu,     kind: unit, division: aspd, leader: "Kento Sato",       name_en: "Data Management Platform Development Unit",           sub_en: "Big Data Processing Platform Unit", url: "https://www.r-ccs.riken.jp/en/research/aspd/dmpdu/index.html"}
+  - {id: sano-aaddu,     kind: unit, division: aspd, leader: "Kentaro Sano",     name_en: "Advanced AI Device Development Unit",                 sub_en: "Generative AI Unit",         url: "https://www.r-ccs.riken.jp/en/research/aspd/aaddu/index.html"}
+  - {id: miura-adceotu,  kind: unit, division: aspd, leader: "Shin'ichi Miura",  name_en: "AI Development Computing Environment Operation Technologies Unit", sub_en: "AI development computer optimized for scientific research Unit", url: "https://www.r-ccs.riken.jp/en/research/aspd/adceotu/index.html"}
+  - {id: matsunaga-lmsaipdu, kind: unit, division: aspd, leader: "Yasuhiro Matsunaga", name_en: "Life and Medical Science Application Interface Platform Development Unit", sub_en: "Integrated Modeling Unit", url: "https://www.r-ccs.riken.jp/en/research/aspd/lmsaipdu/index.html"}
+  - {id: dawson-msaipdu, kind: unit, division: aspd, leader: "William Dawson",  name_en: "Materials Science Application Interface Platform Development Unit", sub_en: "Quantum Chemistry Unit", url: "https://www.r-ccs.riken.jp/en/research/aspd/msaipdu/index.html"}
+  # ---- Next-Generation HPC Infrastructure Development Division ---------------------------------------------------------
+  - {id: sano-nghpcisdu, kind: unit, division: nghpci, leader: "Kentaro Sano",   name_en: "Next-Generation HPC Infrastructure System Development Unit", sub_en: "Development of FugakuNEXT Unit", url: "https://www.r-ccs.riken.jp/en/research/nghpci/nghpcisdu/index.html"}
+  - {id: aoki-nghpcadu,  kind: unit, division: nghpci, leader: "Yasumichi Aoki", name_en: "Next-Generation HPC Application Development Unit",     sub_en: "Development of FugakuNEXT Unit", url: "https://www.r-ccs.riken.jp/en/research/nghpci/nghpcadu/index.html"}
+  - {id: yamamoto-nghpcotu, kind: unit, division: nghpci, leader: "Keiji Yamamoto", name_en: "Next-Generation HPC Operation Technologies Unit",     sub_en: "Development of FugakuNEXT Unit", url: "https://www.r-ccs.riken.jp/en/research/nghpci/nghpcotu/index.html"}
+  - {id: sato-ahpctdu,   kind: unit, division: nghpci, leader: "Kento Sato",     name_en: "Advanced HPC Technologies Development Unit",           sub_en: "Next-Generation HPC Infrastructure Development Unit", url: "https://www.r-ccs.riken.jp/en/research/nghpci/ahpctdu/index.html"}

@@ -1,5 +1,5 @@
 @echo off
-rem R-CCS Bridge: one command to refresh and restart. Usage: rccs [refresh|restart|update <zip>|harvest|enrich|status|logs|backup|stop|path]
+rem R-CCS Bridge: one command to refresh and restart. Usage: rccs [refresh|restart|update <zip>|harvest|enrich|match|schedule|status|logs|backup|stop|path]
 setlocal EnableExtensions
 set "HOMEDIR=%~dp0"
 if defined RCCS_HOME set "HOMEDIR=%RCCS_HOME%"
@@ -25,11 +25,13 @@ if /i "%CMD%"=="restart" goto :restart
 if /i "%CMD%"=="update"  goto :update
 if /i "%CMD%"=="harvest" goto :harvest
 if /i "%CMD%"=="enrich" goto :enrich
+if /i "%CMD%"=="match"   goto :match
+if /i "%CMD%"=="schedule" goto :schedule
 if /i "%CMD%"=="status"  goto :status
 if /i "%CMD%"=="logs"    goto :logs
 if /i "%CMD%"=="backup"  goto :backup
 if /i "%CMD%"=="stop"    goto :stop
-echo Unknown command "%CMD%". Use: refresh ^| restart ^| update ^<zip^> ^| harvest ^| enrich ^| status ^| logs ^| backup ^| stop ^| path
+echo Unknown command "%CMD%". Use: refresh ^| restart ^| update ^<zip^> ^| harvest ^| enrich ^| match ^| schedule ^| status ^| logs ^| backup ^| stop ^| path
 goto :end
 
 :refresh
@@ -100,6 +102,16 @@ goto :end
 echo [rccs] Starting company enrichment (links, profile, news) in the background; follow it in Companies - Data tools.
 curl.exe -s -m 60 -X POST -H "Content-Type: application/json" -d "{}" "%URL%/api/enrich/run"
 echo.
+goto :end
+
+:match
+echo [rccs] Starting team x company matchmaking (light pass, then AI deep-dive of promising pairs) in the background; follow it in the Matchmaking tab.
+curl.exe -s -m 60 -X POST -H "Content-Type: application/json" -d "{}" "%URL%/api/matchmaking/run"
+echo.
+goto :end
+
+:schedule
+docker compose exec -T api python -m bridge.cli schedule
 goto :end
 
 :status

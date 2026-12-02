@@ -12,6 +12,8 @@ from datetime import date
 from urllib.parse import urlparse
 
 import httpx
+
+from .. import netpolicy
 import yaml
 
 from .. import config, db, store
@@ -44,7 +46,7 @@ def search(query: str, n: int = 8, client: httpx.Client | None = None) -> list[d
     p = config.SEARCH_PROVIDER
     if p == "none":
         raise RuntimeError("SEARCH_PROVIDER is not configured (brave|tavily|google|searxng)")
-    c = client or httpx.Client(timeout=30, headers={"User-Agent": UA})
+    c = client or netpolicy.Client(timeout=30, headers={"User-Agent": UA})
     try:
         if p == "brave":
             r = c.get("https://api.search.brave.com/res/v1/web/search", params={"q": query, "count": n, "country": "jp", "search_lang": "jp"},
@@ -103,7 +105,7 @@ def discover(company: dict, max_queries: int = 2, search_fn=None) -> dict:
     bad = tuple(tpl.get("excluded_domains") or [])
     fn = search_fn or search
     new = used = 0
-    fetcher = httpx.Client(timeout=20, headers={"User-Agent": UA}) if config.WEB_FETCH_PAGES and search_fn is None else None
+    fetcher = netpolicy.Client(timeout=20, headers={"User-Agent": UA}) if config.WEB_FETCH_PAGES and search_fn is None else None
     try:
         for t in (tpl.get("templates") or [])[:max_queries]:
             if search_fn is None and budget_left() <= 0:

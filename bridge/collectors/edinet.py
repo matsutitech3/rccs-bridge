@@ -16,6 +16,8 @@ from datetime import date, timedelta
 
 import httpx
 
+from .. import netpolicy
+
 from .. import config, db, store
 
 BASE = "https://api.edinet-fsa.go.jp/api/v2"
@@ -172,7 +174,7 @@ def ingest(start: date, end: date, delay: float = 1.0) -> dict:
         raise RuntimeError("no tracked companies: load the registry (Status tab or `bridge universe-load`) and apply tracking first")
     added, errors, docs, nfin = 0, [], 0, 0
     d = start
-    with httpx.Client(timeout=60, headers={"User-Agent": f"RCCSBridge/0.4 ({config.CONTACT})"}) as c:
+    with netpolicy.Client(timeout=60, headers={"User-Agent": f"RCCSBridge/0.4 ({config.CONTACT})"}) as c:
         while d <= end:
             try:
                 r = c.get(f"{BASE}/documents.json", params={"date": d.isoformat(), "type": 2, "Subscription-Key": config.EDINET_API_KEY})

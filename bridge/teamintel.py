@@ -11,7 +11,7 @@ import re
 import unicodedata
 from datetime import date
 
-from . import archetypes, config, db, llm
+from . import archetypes, config, db, llm, netpolicy
 
 CONF_RANK = {"low": 0, "medium": 1, "high": 2}
 
@@ -73,10 +73,10 @@ def team_sources(con, team_id: str, kind: str) -> list[dict]:
     return db.rows(con, "SELECT ref, verified, note FROM team_sources WHERE team_id=? AND kind=?", (team_id, kind))
 
 
-def mark_check(team_id: str, source: str, status: str, n_new: int, detail: str = "") -> None:
+def mark_check(team_id: str, source: str, status: str, n_new: int, detail: str = "", stamp: float | None = None) -> None:
     with db.db() as con:
         con.execute("INSERT OR REPLACE INTO team_checks(team_id,source,last_checked,status,n_new,detail) VALUES(?,?,?,?,?,?)",
-                    (team_id, source, db.now(), status, n_new, detail[:500]))
+                    (team_id, source, stamp or db.now(), status, n_new, detail[:500]))
 
 
 # ---------------------------------------------------------------------------------------------- profile (direction over time)
@@ -230,6 +230,10 @@ def teams_summary() -> list[dict]:
             t["summary"] = (p["summary"] if p else "") or ""
             k = con.execute("SELECT MAX(last_checked) m FROM team_checks WHERE team_id=?", (tid,)).fetchone()
             t["last_checked"] = k["m"]
+            t["updated"] = {r["source"]: {"at": r["last_checked"], "status": r["status"]} for r in con.execute("SELECT source,last_checked,status FROM team_checks WHERE team_id=?", (tid,))}
+            m = con.execute("SELECT MAX(light_at) l, MAX(deep_at) d, COUNT(*) n, SUM(promising) p FROM pair_scores WHERE team_id=?", (tid,)).fetchone()
+            t["match"] = {"light_at": m["l"], "deep_at": m["d"], "n": m["n"], "promising": m["p"] or 0}
+            t["has_page_card"] = bool(con.execute("SELECT 1 FROM capabilities WHERE team_id=? AND origin='page_auto'", (tid,)).fetchone())
             t["card_archetypes"] = sorted({a for r in con.execute("SELECT archetypes_json FROM capabilities WHERE team_id=?", (tid,)) for a in db.jl(r[0])})[:12]
     return ts
 
@@ -249,24 +253,32 @@ def team_overview(team_id: str) -> dict | None:
     for p in prof:
         p["by_year"] = json.loads(p.pop("by_year_json") or "{}")
         p["recent_archetypes"] = json.loads(p.pop("recent_archetypes_json") or "{}")
-    return {"team": t[0], "evidence": ev, "profiles": prof, "sources": src, "checks": checks, "proposals": list_proposals(team_id)}
+    from . import matchmaker
+    return {"team": t[0], "evidence": ev, "profiles": prof, "sources": src, "checks": checks, "proposals": list_proposals(team_id),
+            "matchmaking": matchmaker.pairs(team=team_id, limit=15)}
 
 
 # ---------------------------------------------------------------------------------------------- runner
 SOURCES = ("pages", "arxiv", "s2", "crossref", "openalex", "dblp", "scholar")
 
 
-def _due(team_ids, source, recheck_days):
+def _due(team_ids, source, recheck_days, limit=None):
     cutoff = db.now() - recheck_days * 86400
     with db.db() as con:
         ts = db.rows(con, "SELECT t.id FROM teams t LEFT JOIN team_checks k ON k.team_id=t.id AND k.source=? WHERE k.last_checked IS NULL OR k.last_checked<? "
-                          "ORDER BY k.last_checked", (source, cutoff))
+                          "ORDER BY k.last_checked", (source, cutoff))  # never-checked first, then the stalest
     ids = [t["id"] for t in ts]
-    return [i for i in ids if not team_ids or i in team_ids]
+    ids = [i for i in ids if not team_ids or i in team_ids]
+    return ids[:limit] if limit else ids
 
 
-def run(sources: list[str] | None = None, team_ids: list[str] | None = None, force: bool = False, with_llm: bool = False) -> dict:
-    """Harvest -> snapshot -> propose, per team. One failing source/team never stops the run."""
+def recheck_days(source: str) -> float:
+    return config.TEAM_PAGES_DAYS if source == "pages" else config.TEAM_RECHECK_DAYS
+
+
+def run(sources: list[str] | None = None, team_ids: list[str] | None = None, force: bool = False, with_llm: bool = False, limit: int | None = None) -> dict:
+    """Harvest -> snapshot -> propose, per team. One failing source/team never stops the run.
+    `limit` caps the teams handled per source in this call (the scheduler uses small slices; the stalest teams go first)."""
     from . import store
     from .collectors import arxiv, scholarly, teampages
     t0 = db.now()
@@ -274,7 +286,7 @@ def run(sources: list[str] | None = None, team_ids: list[str] | None = None, for
     out: dict = {s: {"teams": 0, "new": 0, "errors": [], "notes": []} for s in sources}
     touched: set[str] = set()
     for s in sources:
-        for tid in _due(team_ids, s, 0 if force else config.TEAM_RECHECK_DAYS):
+        for tid in _due(team_ids, s, 0 if force else recheck_days(s), limit):
             try:
                 if s == "pages":
                     r = teampages.ingest_team(tid)
@@ -294,6 +306,10 @@ def run(sources: list[str] | None = None, team_ids: list[str] | None = None, for
                 else:
                     r = scholarly.ingest_serpapi(tid)
                 st = "error" if r.get("errors") and not r.get("new") else "ok"
+                if st == "error" and any(netpolicy.is_wait(e) for e in r["errors"]):  # our own rate limit, not a failure: retry in hours, and stop hitting this host now
+                    mark_check(tid, s, "waiting", 0, "; ".join(r["errors"]), stamp=netpolicy.retry_stamp(recheck_days(s)))
+                    out[s]["notes"].append(f"{tid}: waiting for rate limit")
+                    break
                 mark_check(tid, s, st, r.get("new", 0), "; ".join(r.get("errors") or [r.get("note", "")]))
                 out[s]["teams"] += 1
                 out[s]["new"] += r.get("new", 0)

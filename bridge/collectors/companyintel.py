@@ -27,6 +27,8 @@ from urllib.parse import parse_qs, quote, unquote, urljoin, urlparse
 
 import httpx
 
+from .. import netpolicy
+
 from .. import config, db
 from . import websearch
 
@@ -610,7 +612,7 @@ FUNCS = {"gbizinfo": src_gbizinfo, "wikidata": src_wikidata, "wikipedia": src_wi
 def enrich(c: dict, sources: list[str] | None = None, client: httpx.Client | None = None, search_fn=None, pause: float = 0.3) -> dict:
     """Run the requested sources for one company row; returns {source: {status, detail, links, facts, news}} (status ok|none|skipped|error)."""
     sources = [s for s in (sources or config.ENRICH_SOURCES) if s in FUNCS]
-    cl = client or httpx.Client(timeout=25, follow_redirects=False, headers={"User-Agent": UA})
+    cl = client or netpolicy.Client(timeout=25, follow_redirects=False, headers={"User-Agent": UA})
     res: dict = {}
     try:
         save_links(c["id"], "generated", reference_links(c))
@@ -634,12 +636,16 @@ def enrich(c: dict, sources: list[str] | None = None, client: httpx.Client | Non
         prof = {k: v for k, v in res.items() if k != "news"}
         with db.db() as con:
             if prof:
+                waiting = not any(v["status"] == "ok" for v in prof.values()) and any(v["status"] == "error" and netpolicy.is_wait(v.get("detail", "")) for v in prof.values())
                 con.execute("INSERT OR REPLACE INTO company_checks(company_id,source,last_checked,status,n_new,detail) VALUES(?,?,?,?,?,?)",
-                            (c["id"], "intel", db.now(), "ok" if any(v["status"] == "ok" for v in prof.values()) else "none",
+                            (c["id"], "intel", netpolicy.retry_stamp(config.ENRICH_RECHECK_DAYS) if waiting else db.now(),
+                             "waiting" if waiting else ("ok" if any(v["status"] == "ok" for v in prof.values()) else "none"),
                              sum(v["new_links"] for v in prof.values()), ", ".join(f'{k}:{v["status"]}' for k, v in prof.items())[:400]))
             if "news" in res:
+                nw = res["news"]["status"] == "error" and netpolicy.is_wait(res["news"].get("detail", ""))
                 con.execute("INSERT OR REPLACE INTO company_checks(company_id,source,last_checked,status,n_new,detail) VALUES(?,?,?,?,?,?)",
-                            (c["id"], "news", db.now(), res["news"]["status"], res["news"]["news"], res["news"]["detail"][:200]))
+                            (c["id"], "news", netpolicy.retry_stamp(config.NEWS_RECHECK_DAYS) if nw else db.now(), "waiting" if nw else res["news"]["status"],
+                             res["news"]["news"], res["news"]["detail"][:200]))
         if prof:
             save_facts(c["id"], "enrich", [{"key": "last_result", "text": json.dumps({k: {x: v[x] for x in ("status", "detail", "new_links", "facts", "news")} for k, v in res.items()}, ensure_ascii=False)}])
     finally:

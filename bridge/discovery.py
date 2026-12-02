@@ -178,7 +178,9 @@ def company_detail(cid: str) -> dict | None:
     for n in needs:
         n["archetypes"] = json.loads(n.pop("archetypes_json") or "{}")
     from .collectors import companyintel
-    return {"company": c[0], "needs": needs, "profiles": profiles, "checks": checks, "profile": companyintel.profile(cid), **_company_insight(cid)}
+    from . import matchmaker
+    return {"company": c[0], "needs": needs, "profiles": profiles, "checks": checks, "profile": companyintel.profile(cid),
+            "matchmaking": matchmaker.pairs(company=cid, limit=10), **_company_insight(cid)}
 
 
 def _company_insight(cid: str) -> dict:

@@ -7,6 +7,8 @@ from datetime import date
 
 import httpx
 
+from .. import netpolicy
+
 from .. import config, db, store
 
 BASE = "https://api.openalex.org"
@@ -69,7 +71,7 @@ def add_works(company: dict, works: list[dict]) -> int:
 def discover(company: dict, since_year: int | None = None, per_page: int = 25, client: httpx.Client | None = None) -> dict:
     if not config.OPENALEX_API_KEY:
         raise RuntimeError("OPENALEX_API_KEY is not set (free key required by OpenAlex)")
-    c = client or httpx.Client(timeout=40, headers={"User-Agent": f"RCCSBridge/0.4 ({config.CONTACT})"})
+    c = client or netpolicy.Client(timeout=40, headers={"User-Agent": f"RCCSBridge/0.4 ({config.CONTACT})"})
     try:
         oid = company.get("openalex_id")
         calls = 0

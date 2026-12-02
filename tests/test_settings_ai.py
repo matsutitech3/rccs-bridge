@@ -206,6 +206,7 @@ def test_models_failure_is_reported_not_raised():
 def test_browse_endpoints():
     t = client.get("/api/teams").json()
     assert t and {"n_cards", "n_approved", "n_evidence", "n_recent", "top_archetypes", "members", "card_archetypes", "last_checked"} <= set(t[0])
+    t = [x for x in t if x["n_cards"]]  # teams registered from data/org.yaml have cards only after their page was read
     caps = client.get("/api/capabilities?team=" + t[0]["id"]).json()
     assert caps and all(c["team_id"] == t[0]["id"] for c in caps) and {"archetypes", "scale", "constraints", "evidence"} <= set(caps[0])
     assert client.get("/api/archetypes").json()[0]["name_en"]

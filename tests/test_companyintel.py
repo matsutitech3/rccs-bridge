@@ -365,7 +365,7 @@ def test_run_cycle_budget_and_recheck(monkeypatch):
 def test_api_company_card_enrich_links_and_list(monkeypatch):
     c = make_company("JP-7777", "77770", "エーピーアイ株式会社")
     with TestClient(app) as cl:
-        monkeypatch.setattr(ci.httpx, "Client", lambda *a, **k: router()[0])
+        monkeypatch.setattr(ci.netpolicy, "Client", lambda *a, **k: router()[0])
         r = cl.post("/api/companies/JP-7777/enrich", json={"sources": ["wikidata", "news"]})
         assert r.status_code == 200 and r.json()["result"]["wikidata"]["status"] == "ok"
         assert cl.post("/api/companies/JP-7777/enrich", json={"sources": ["nope"]}).status_code == 400

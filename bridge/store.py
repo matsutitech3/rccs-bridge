@@ -61,9 +61,10 @@ def seed(force: bool = False) -> dict:
             if p.exists():
                 for n in yaml.safe_load(p.read_text(encoding="utf-8-sig"))["needs"]:
                     n_n += add_need(con, source="synthetic", synthetic=True, **n) is not None
-    from . import teamintel
+    from . import org, teamintel
+    o = org.seed(force)
     teamintel.backfill_evidence()
-    return {"teams": n_t, "capabilities": n_c, "synthetic_needs": n_n}
+    return {"teams": n_t, "capabilities": n_c, "synthetic_needs": n_n, "org": o}
 
 
 def add_need(con, *, source="manual", company="", sector="", title="", text="", url="", published="",

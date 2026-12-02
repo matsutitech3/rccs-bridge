@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# R-CCS Bridge: one command to refresh and restart. Usage: ./rccs.sh [refresh|restart|update <zip>|harvest|enrich|status|logs|backup|stop|path]
+# R-CCS Bridge: one command to refresh and restart. Usage: ./rccs.sh [refresh|restart|update <zip>|harvest|enrich|match|schedule|status|logs|backup|stop|path]
 set -euo pipefail
 cd "$(dirname "$0")"
 CMD="${1:-refresh}"
@@ -17,6 +17,8 @@ case "$CMD" in
            rsync -a --exclude .env --exclude '*.db' --exclude '*.zip' --exclude _backup "$S"/ ./; echo "[rccs] files updated (data/*.yaml backed up to $B)"; "$0" refresh ;;
   harvest) curl -s -m 1500 -X POST -H 'Content-Type: application/json' -d '{"force":true}' "$URL/api/teams/refresh"; echo; curl -s -m 1500 -X POST -H 'Content-Type: application/json' -d '{}' "$URL/api/discovery/run"; echo; curl -s -m 60 -X POST -H 'Content-Type: application/json' -d '{}' "$URL/api/enrich/run"; echo ;;
   enrich)  echo "[rccs] Starting company enrichment (links, profile, news) in the background."; curl -s -m 60 -X POST -H 'Content-Type: application/json' -d '{}' "$URL/api/enrich/run"; echo ;;
+  match)   echo "[rccs] Starting team x company matchmaking (light pass, then AI deep-dive of promising pairs) in the background."; curl -s -m 60 -X POST -H 'Content-Type: application/json' -d '{}' "$URL/api/matchmaking/run"; echo ;;
+  schedule) docker compose exec -T api python -m bridge.cli schedule ;;
   status)  curl -s "$URL/api/health"; echo; docker compose ps ;;
   logs)    docker compose logs --tail 80 ;;
   backup)  mkdir -p backup; F="backup/bridge-$(date +%Y%m%d-%H%M).db"; docker compose exec -T api python -c "import sqlite3;s=sqlite3.connect('/var/lib/bridge/bridge.db');d=sqlite3.connect('/tmp/backup.db');s.backup(d);d.close()"; docker compose cp api:/tmp/backup.db "$F"; echo "[rccs] saved $F" ;;

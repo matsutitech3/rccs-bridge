@@ -96,3 +96,11 @@ archetypes:
    keywords: [mesh generation, meshing, cad, geometry, voxel, grid generation, メッシュ生成, 格子生成, 形状処理, ボクセル]}
 - {id: hpc_education_adoption, name_en: "HPC adoption / benchmarking services", name_ja: "HPC導入支援・ベンチマーク受託",
    keywords: [hpc adoption, supercomputer access, benchmarking service, scale-up from workstation, ワークステーション, スパコン利用, 導入支援, ベンチマーク受託]}
+- {id: programming_models, name_en: "Programming models / compilers / runtimes", name_ja: "プログラミングモデル・コンパイラ・ランタイム",
+   keywords: [programming model, compiler, openmp, mpi, xcalablemp, runtime system, task-based, performance portability layer, 並列プログラミング, コンパイラ, ランタイム, 並列言語]}
+- {id: hpc_operations, name_en: "Supercomputer operations / job scheduling / facility", name_ja: "スパコン運用・ジョブスケジューリング・施設",
+   keywords: [system operation, job scheduler, resource management, facility operation, monitoring, user support, data center operation, 計算機運用, ジョブスケジューラ, 施設運用, 利用者支援, 運用技術]}
+- {id: condensed_matter, name_en: "Condensed-matter / strongly correlated materials", name_ja: "物性・強相関電子系",
+   keywords: [condensed matter, strongly correlated, superconductivity, quantum monte carlo, tensor network, first-principles calculation, 強相関, 物性理論, 超伝導, 量子モンテカルロ, テンソルネットワーク]}
+- {id: medical_genomics, name_en: "Medical / genome / bioinformatics computing", name_ja: "医療・ゲノム・バイオインフォマティクス計算",
+   keywords: [genome, bioinformatics, medical imaging, clinical data, omics, precision medicine, ゲノム, 医療画像, 臨床, オミクス, 個別化医療]}

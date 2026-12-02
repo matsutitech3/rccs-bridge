@@ -100,11 +100,11 @@ def test_team_page_snapshots_change_tracked():
 
 def test_labs_index_discovery():
     html = ('<a href="/en/research/labs/prt/index.html">Processor Research Team</a><a href="/en/research/labs/cpusrt/index.html">Complex Phenomena Unified Simulation Research Team</a>'
-            '<a href="/en/research/labs/dmsrt/index.html">Digital Materials Science Research Team</a><a href="/en/research/labs/past/">Past</a>')
+            '<a href="/en/research/labs/newrt/index.html">A Brand New Research Team</a><a href="/en/research/labs/past/">Past</a>')
     labs = teampages.discover_labs(html=html)
-    assert [l["abbr"] for l in labs] == ["prt", "cpusrt", "dmsrt"]
+    assert [l["abbr"] for l in labs] == ["prt", "cpusrt", "newrt"]
     reg = {l["abbr"]: l["registered"] for l in labs}
-    assert reg == {"prt": True, "cpusrt": True, "dmsrt": False}  # dmsrt has no card yet -> flagged NEW
+    assert reg == {"prt": True, "cpusrt": True, "newrt": False}  # newrt is not in data/org.yaml -> flagged NEW
 
 
 def test_snapshot_proposals_and_pi_decision():

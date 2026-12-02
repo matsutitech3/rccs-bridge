@@ -9,6 +9,7 @@ _tmp = tempfile.mkdtemp(prefix="bridge-test-")
 os.environ["BRIDGE_DB"] = os.path.join(_tmp, "t.db")
 os.environ["BRIDGE_DATA_DIR"] = str(ROOT / "data")
 os.environ["BRIDGE_LLM_PROVIDER"] = "none"
+os.environ["BRIDGE_NET_POLICY"] = "off"
 
 import pytest  # noqa: E402
 

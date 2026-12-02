@@ -70,3 +70,6 @@ a.ext{color:var(--acc);text-decoration:none;font-weight:400}
 .lk a{color:var(--ink);text-decoration:none}.lk:hover{border-color:var(--acc)}.lk button{visibility:hidden}.lk:hover button{visibility:visible}
 a.btn{display:inline-block;border:1px solid var(--line);border-radius:8px;padding:6px 12px;text-decoration:none;color:var(--ink);background:var(--card);white-space:nowrap}
 .cap svg{display:block;margin-top:6px}
+mark{background:#fde68a;color:inherit;padding:0 1px;border-radius:2px}
+.kpi{padding:6px 10px;border:1px solid var(--line);border-radius:8px}
+header .q.hs{flex:0 0 auto}

@@ -24,6 +24,12 @@ def main() -> None:
     en.add_argument("company", nargs="?", default=""); en.add_argument("--sources", default=""); en.add_argument("--per-day", type=int, default=0)
     eb = sp.add_parser("edinet-backfill", help="scan EDINET for annual reports of tracked companies (financials + R&D text)"); eb.add_argument("--months", type=int, default=12)
     sp.add_parser("labs-discover")
+    sq = sp.add_parser("search", help="full-text search over teams, cards, papers, companies, needs, news"); sq.add_argument("query"); sq.add_argument("--kinds", default=""); sq.add_argument("-n", type=int, default=5)
+    sp.add_parser("org-seed", help="register all R-CCS divisions/teams/units from data/org.yaml")
+    sp.add_parser("schedule", help="every periodic job: last run, status, next due; per-host request counts")
+    sr = sp.add_parser("schedule-run", help="run one periodic job now"); sr.add_argument("job")
+    mm = sp.add_parser("matchmake", help="team x company matchmaking: light pass, AI deep-dive for promising pairs"); mm.add_argument("stage", nargs="?", default="both", choices=["light", "deep", "both"])
+    mp = sp.add_parser("pairs", help="list matched team-company pairs"); mp.add_argument("--team", default=""); mp.add_argument("--company", default=""); mp.add_argument("--promising", action="store_true"); mp.add_argument("-n", type=int, default=20)
     isch = sp.add_parser("import-scholar"); isch.add_argument("team_id"); isch.add_argument("file", help="Scholar profile export (.csv) or BibTeX (.bib)")
     ps = sp.add_parser("proposals"); ps.add_argument("--team", default="")
     dc = sp.add_parser("decide"); dc.add_argument("proposal_id", type=int); dc.add_argument("--accept", action="store_true"); dc.add_argument("--reject", action="store_true"); dc.add_argument("--by", required=True)
@@ -108,6 +114,37 @@ def main() -> None:
                 print(f'{k:10} {v["status"]:8} links+{v["new_links"]} facts {v["facts"]} news+{v["news"]}  {v["detail"]}')
         else:
             print(json.dumps(companyintel.run_cycle(args.per_day or None), ensure_ascii=False, indent=1))
+    elif args.cmd == "search":
+        from . import search
+        r = search.search(args.query, [x for x in args.kinds.split(",") if x] or None, per_kind=args.n)
+        print(f'{r["total"]} hits in {r["took_ms"]} ms' + (" (relaxed to any word)" if r["relaxed"] else ""))
+        for g in r["groups"]:
+            print(f'\n== {g["label"]}: {g["n"]}')
+            for it in g["items"]:
+                print(f'  {it["ref"]:<22} {it["title"][:70]}')
+    elif args.cmd == "org-seed":
+        from . import org
+        print(org.seed())
+    elif args.cmd == "schedule":
+        from . import netpolicy, scheduler
+        from datetime import datetime
+        f = lambda t: datetime.fromtimestamp(t).strftime("%Y-%m-%d %H:%M") if t else "-"  # noqa: E731
+        for j in scheduler.status():
+            print(f'{j["job"]:12} {"on " if j["enabled"] else "OFF"} every {j["interval_hours"]:>6}h  last {f(j["last_start"])}  next {f(j["next_due"])}  {j["last_status"] or "-":8} {j["label"]}')
+        print()
+        for h_ in netpolicy.status():
+            print(f'{h_["host"]:34} today {h_["today"]:>4}/{h_["daily_cap"]:<5} gap {h_["min_interval_s"]:g}s  back-off until {f(h_["backoff_until"])}')
+    elif args.cmd == "schedule-run":
+        from . import scheduler
+        print(json.dumps(scheduler.run_job(args.job), ensure_ascii=False, indent=1, default=str))
+    elif args.cmd == "matchmake":
+        from . import matchmaker
+        print(json.dumps(matchmaker.light() if args.stage == "light" else matchmaker.deep() if args.stage == "deep" else matchmaker.run_cycle(), ensure_ascii=False, indent=1))
+    elif args.cmd == "pairs":
+        from . import matchmaker
+        for r in matchmaker.pairs(args.team, args.company, args.promising, limit=args.n):
+            dp = (r.get("deep") or {}).get("quadrant", "")
+            print(f'{r["light_score"]:.3f} {"*" if r["promising"] else " "} {r["company"][:22]:<22} <-> {r["team"][:44]:<44} deep:{dp or "-"}')
     elif args.cmd == "edinet-backfill":
         from .collectors import edinet
         print(edinet.ingest(date.today() - timedelta(days=int(args.months * 30.5)), date.today()))
@@ -120,7 +157,7 @@ def main() -> None:
         print(store.approve(args.capability_id, args.by))
     elif args.cmd == "approve-all":
         with db.db() as con:
-            ids = [r[0] for r in con.execute("SELECT id FROM capabilities WHERE status!='approved'")]
+            ids = [r[0] for r in con.execute("SELECT id FROM capabilities WHERE status!='approved' AND COALESCE(origin,'curated')!='page_auto'")]  # auto-drafted cards need their own PI's review
         print("approved", sum(store.approve(i, args.by) for i in ids))
     elif args.cmd == "match":
         res = matcher.run_match(need_text=args.text, k=args.k, use_llm=args.llm or None)

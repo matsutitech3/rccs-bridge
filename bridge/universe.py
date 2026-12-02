@@ -15,7 +15,7 @@ from pathlib import Path
 import httpx
 import yaml
 
-from . import config, db
+from . import config, db, netpolicy
 
 SIZE_ORDER = {"TOPIX Core30": 0, "TOPIX Large70": 1, "TOPIX Mid400": 2, "TOPIX Small 1": 3, "TOPIX Small 2": 4}
 _SUFFIX = re.compile(r"(株式会社|\(株\)|㈱|有限会社|㈲|合同会社|ホールディングス|ホールディング|ｈｏｌｄｉｎｇｓ|holdings?|co\.,?\s*ltd\.?|corporation|corp\.?|inc\.?|company|limited|ltd\.?|group)", re.I)
@@ -188,7 +188,7 @@ def enrich_edinet(rows: list[dict], source_detail: str = "") -> dict:
 # ---------------------------------------------------------------------------------------------- download / load
 def _download(url: str, dest: Path) -> None:
     dest.parent.mkdir(parents=True, exist_ok=True)
-    with httpx.Client(timeout=120, follow_redirects=True, headers={"User-Agent": f"RCCSBridge/0.4 ({config.CONTACT})"}) as c:
+    with netpolicy.Client(timeout=120, follow_redirects=True, headers={"User-Agent": f"RCCSBridge/0.4 ({config.CONTACT})"}) as c:
         r = c.get(url)
         r.raise_for_status()
         dest.write_bytes(r.content)

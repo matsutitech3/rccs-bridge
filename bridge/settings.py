@@ -40,6 +40,16 @@ FIELDS: list[dict] = [
     dict(key="DISCOVERY_COMPANIES_PER_DAY", group="Schedule", label="Companies checked per day", kind="int"),
     dict(key="DISCOVERY_RECHECK_DAYS", group="Schedule", label="Company re-check interval (days)", kind="int"),
     dict(key="TEAM_RECHECK_DAYS", group="Schedule", label="Team re-check interval (days)", kind="int"),
+    dict(key="TEAM_PAGES_DAYS", group="Schedule", label="Team page re-read interval (days)", kind="float"),
+    dict(key="TEAMS_PER_CYCLE", group="Schedule", label="Teams refreshed per hourly slice", kind="int"),
+    dict(key="NET_POLICY", group="Schedule", label="Rate-limit external services (strongly recommended)", kind="bool",
+         help="Per-host spacing, daily caps and back-off after 429/503 for every outgoing request. Switch off only for testing."),
+    dict(key="MATCH_LIGHT_HOURS", group="Matchmaking", label="Lightweight matching interval (hours)", kind="float"),
+    dict(key="MATCH_PROMISING", group="Matchmaking", label="Promising threshold (light score 0-1)", kind="float",
+         help="A team-company pair at or above this score is escalated to an AI deep-dive automatically. Placeholder value: calibrate with replay evidence."),
+    dict(key="MATCH_DEEP_PER_DAY", group="Matchmaking", label="AI deep-dives per day", kind="int", help="Upper bound on automatic deep-dives (each may call the AI model)."),
+    dict(key="MATCH_DEEP_RECHECK_DAYS", group="Matchmaking", label="Deep-dive refresh interval (days)", kind="int"),
+    dict(key="MATCH_TOP_TEAMS", group="Matchmaking", label="Teams kept per company", kind="int"),
     dict(key="CONTACT", group="Schedule", label="Contact string in crawler User-Agent", kind="str",
          help="Put a real mailbox so site operators can reach you."),
 ]
@@ -51,6 +61,8 @@ def _cast(f: dict, raw: str):
     k = f["kind"]
     if k == "int":
         return int(str(raw).strip())
+    if k == "float":
+        return float(str(raw).strip())
     if k == "bool":
         return str(raw).strip().lower() in ("1", "true", "yes", "on")
     if k == "choice":
