@@ -1,0 +1,37 @@
+team:
+  id: miyoshi-da
+  name_en: Data Assimilation Research Team
+  name_ja: データ同化研究チーム
+  pi: Takemasa Miyoshi
+  division: Science by Computing
+  url: https://www.r-ccs.riken.jp/en/research/labs/
+capabilities:
+- id: miyoshi-rapid-update-nwp
+  title: Rapid-update, high-resolution weather data assimilation (SCALE-LETKF with phased-array radar)
+  title_ja: 高速更新・高解像度気象データ同化（SCALE-LETKF とフェーズドアレイレーダ）
+  summary: >
+    Ensemble data assimilation that refreshes km-scale forecasts every 30 seconds from dense radar observations,
+    targeting localised severe weather (guerrilla rainstorms) nowcasting, with real-time operation demonstrated
+    on Fugaku-class systems and in public showcases such as the Osaka-Kansai Expo.
+  summary_ja: >
+    高密度レーダ観測から数百m〜kmスケールの予報を30秒ごとに更新するアンサンブルデータ同化。ゲリラ豪雨等の局地的激しい現象の
+    ナウキャストを目指し、富岳級システムでのリアルタイム運用や大阪・関西万博での実証が行われた。
+  archetypes: [weather_nowcast, data_assimilation, uncertainty_quantification, climate_projection]
+  demonstrated_scale: "30-second update cycle, ensemble of O(10-100) members, real-time on Fugaku (PI to confirm)"
+  trl: 7
+  constraints: "Regulatory: commercial third-party forecast services require a JMA licence (Meteorological Service Act Art. 17); radar data access agreements."
+  evidence: [{type: paper, ref: "Miyoshi et al., Big Data Assimilation (BAMS 2016) - citation to be verified by PI", verified: false}]
+  needs_pi_input: "Current operational status, data licences, and which commercial partners are possible under JMA rules."
+- id: miyoshi-ensemble-ai-da
+  title: Ensemble forecasting, uncertainty quantification and AI-based data assimilation
+  title_ja: アンサンブル予報・不確実性評価・AIデータ同化
+  summary: >
+    Probabilistic forecasting with ensembles, observation-system design, and integration of machine-learning
+    emulators with data assimilation for weather and environmental prediction.
+  summary_ja: >
+    アンサンブルによる確率予報、観測システム設計、機械学習エミュレータとデータ同化の統合による気象・環境予測。
+  archetypes: [uncertainty_quantification, data_assimilation, ai_surrogate, renewable_forecast, weather_nowcast]
+  demonstrated_scale: "Research-scale (PI to confirm)"
+  trl: 4
+  constraints: "Research-grade; skill versus operational baselines must be shown per application."
+  evidence: [{type: team_page, ref: "R-CCS Data Assimilation Research Team", verified: false}]

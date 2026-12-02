@@ -1,0 +1,98 @@
+# Problem archetypes: shared vocabulary between company-language needs and methods-language capabilities.
+# DRAFT v0 (agent-drafted, curator review pending). ASSUMPTION: ~50 for the prototype; 100-200 at full scale.
+# keywords: ASCII keywords match on word boundaries; Japanese keywords match as substrings. Case-insensitive, NFKC-normalised.
+archetypes:
+- {id: cfd_external_aero, name_en: "External aerodynamics / unsteady CFD", name_ja: "外部空力・非定常CFD",
+   keywords: [aerodynamic, aerodynamics, drag, wind tunnel, cfd, vehicle aerodynamics, 空力, 風洞, 空気抵抗, 流体解析, 非定常]}
+- {id: cfd_thermal_flow, name_en: "Thermal-fluid / airflow and cooling", name_ja: "熱流体・空調・冷却",
+   keywords: [thermal management, airflow, cooling, heat transfer, hvac, data center cooling, 熱流体, 空調, 冷却, 放熱, 熱設計]}
+- {id: cfd_combustion, name_en: "Combustion and reacting flow", name_ja: "燃焼・反応流",
+   keywords: [combustion, reacting flow, engine, flame, hydrogen combustion, 燃焼, 反応流, 水素燃焼, エンジン]}
+- {id: les_turbulence, name_en: "Turbulence / large-eddy simulation", name_ja: "乱流・LES",
+   keywords: [turbulence, large-eddy, les, dns, 乱流, 渦]}
+- {id: aerosol_dispersion, name_en: "Aerosol / droplet / pollutant dispersion", name_ja: "飛沫・エアロゾル・拡散",
+   keywords: [aerosol, droplet, dispersion, infection risk, ventilation, pollutant, 飛沫, エアロゾル, 拡散, 換気, 感染]}
+- {id: structural_crash, name_en: "Structural / crash / impact analysis", name_ja: "構造・衝突解析",
+   keywords: [crash, impact analysis, structural analysis, finite element, fem, 衝突, 構造解析, 有限要素]}
+- {id: topology_optimization, name_en: "Shape / topology optimisation", name_ja: "形状・トポロジー最適化",
+   keywords: [topology optimization, shape optimization, design optimization, adjoint, 最適設計, 形状最適化, トポロジー最適化]}
+- {id: electromagnetics, name_en: "Electromagnetic field simulation", name_ja: "電磁界解析",
+   keywords: [electromagnetic, antenna, emc, maxwell, 電磁界, 電磁場, アンテナ]}
+- {id: multiphysics_coupling, name_en: "Multi-physics coupling", name_ja: "連成解析",
+   keywords: [multiphysics, multi-physics, coupled simulation, fluid-structure, 連成, 流体構造連成]}
+- {id: weather_nowcast, name_en: "High-resolution weather prediction / nowcasting", name_ja: "高解像度気象予測・ナウキャスト",
+   keywords: [weather forecast, nowcast, heavy rain, guerrilla rainstorm, torrential, numerical weather prediction, radar, 気象予測, 豪雨, ゲリラ豪雨, ナウキャスト, 線状降水帯, 気象レーダ]}
+- {id: data_assimilation, name_en: "Data assimilation / ensemble Kalman filtering", name_ja: "データ同化",
+   keywords: [data assimilation, kalman filter, letkf, state estimation, observation operator, データ同化, 状態推定, アンサンブルカルマン]}
+- {id: climate_projection, name_en: "Climate / cloud-resolving modelling", name_ja: "気候・雲解像モデル",
+   keywords: [climate model, climate risk, cloud-resolving, downscaling, global warming, 気候変動, 気候モデル, 雲解像, ダウンスケーリング, 気候リスク]}
+- {id: renewable_forecast, name_en: "Wind / solar / energy-demand forecasting", name_ja: "再生可能エネルギー発電量予測",
+   keywords: [wind power, solar power, renewable forecast, power demand forecast, energy forecast, 風力, 太陽光, 発電量予測, 需給予測]}
+- {id: urban_environment, name_en: "Urban wind / heat-island / building environment", name_ja: "都市環境・風・ヒートアイランド",
+   keywords: [urban wind, heat island, building wind, urban microclimate, 都市気象, ヒートアイランド, ビル風, 都市環境]}
+- {id: disaster_simulation, name_en: "Disaster simulation (flood, tsunami, earthquake)", name_ja: "防災・減災シミュレーション",
+   keywords: [flood, tsunami, earthquake, disaster, inundation, evacuation, 防災, 減災, 洪水, 浸水, 津波, 地震, 避難]}
+- {id: md_biomolecular, name_en: "Molecular dynamics of biomolecules", name_ja: "生体分子動力学",
+   keywords: [molecular dynamics, md simulation, protein, free energy, binding affinity, membrane protein, 分子動力学, 生体分子, タンパク質, 自由エネルギー, 結合親和性]}
+- {id: enhanced_sampling, name_en: "Enhanced sampling / conformational search", name_ja: "拡張アンサンブル・構造サンプリング",
+   keywords: [enhanced sampling, replica exchange, metadynamics, conformational sampling, rare event, レプリカ交換, 拡張アンサンブル, 構造探索]}
+- {id: drug_discovery, name_en: "In-silico drug discovery / virtual screening", name_ja: "計算創薬・バーチャルスクリーニング",
+   keywords: [drug discovery, virtual screening, lead optimization, docking, pharmaceutical, 創薬, 計算創薬, スクリーニング, 医薬品, 医薬]}
+- {id: cellular_scale_md, name_en: "Cell-scale / crowded-environment simulation", name_ja: "細胞スケール・分子混雑シミュレーション",
+   keywords: [cellular environment, crowded, cytoplasm, cell-scale, 細胞内, 細胞スケール, 分子クラウディング]}
+- {id: quantum_chemistry, name_en: "Quantum chemistry / electronic structure", name_ja: "量子化学・電子状態計算",
+   keywords: [quantum chemistry, electronic structure, ab initio, dft, density functional, catalyst design, 量子化学, 電子状態, 第一原理, 触媒]}
+- {id: materials_discovery, name_en: "Materials property prediction / discovery", name_ja: "材料探索・物性予測",
+   keywords: [materials discovery, battery material, materials informatics, polymer, semiconductor material, 材料探索, マテリアルズ, 電池材料, 物性予測, 高分子, 半導体材料]}
+- {id: quantum_circuit_sim, name_en: "Quantum circuit / quantum-HPC hybrid", name_ja: "量子回路シミュレーション・量子HPC連携",
+   keywords: [quantum computing, quantum circuit, quantum simulator, qubit, quantum-hpc, 量子計算, 量子コンピュータ, 量子回路, 量子HPC]}
+- {id: quantum_error_correction, name_en: "Quantum error-correction decoding", name_ja: "量子誤り訂正デコーダ",
+   keywords: [error correction, qec, decoder, surface code, fault-tolerant, 誤り訂正, デコーダ, 耐故障量子]}
+- {id: eigen_solver, name_en: "Dense / large-scale eigenvalue solvers", name_ja: "固有値ソルバ",
+   keywords: [eigenvalue, eigensolver, diagonalization, singular value, 固有値, 固有値問題, 対角化, 特異値]}
+- {id: sparse_linear_solver, name_en: "Sparse linear solvers / preconditioners", name_ja: "疎行列ソルバ・前処理",
+   keywords: [sparse solver, sparse matrix, preconditioner, krylov, multigrid, iterative solver, 疎行列, 反復解法, 前処理, マルチグリッド]}
+- {id: mixed_precision, name_en: "Mixed / low-precision numerical computing", name_ja: "混合精度・低精度数値計算",
+   keywords: [mixed precision, low precision, fp8, fp16, bf16, fp64 emulation, ozaki, precision tuning, 混合精度, 低精度, 倍精度]}
+- {id: fft_spectral, name_en: "FFT / spectral methods", name_ja: "FFT・スペクトル法",
+   keywords: [fft, fast fourier, spectral method, 高速フーリエ, スペクトル法]}
+- {id: legacy_port_arm, name_en: "Porting / tuning legacy codes to Arm or GPU", name_ja: "既存コードのArm/GPU移植・最適化",
+   keywords: [porting, legacy code, code migration, arm architecture, a64fx, sve, gpu porting, performance portability, 移植, 既存コード, 最適化, レガシー]}
+- {id: perf_modeling, name_en: "Performance modelling and prediction", name_ja: "性能モデリング・性能予測",
+   keywords: [performance model, performance prediction, roofline, scalability prediction, benchmark, procurement, 性能モデル, 性能予測, 性能評価, 調達]}
+- {id: interconnect_network, name_en: "Interconnect / network topology and routing", name_ja: "相互接続網・ネットワーク設計",
+   keywords: [interconnect, network topology, routing, infiniband, hyperx, tofu, 相互接続, ネットワーク設計, トポロジ]}
+- {id: system_codesign, name_en: "System / processor co-design", name_ja: "システム・プロセッサ協調設計",
+   keywords: [co-design, codesign, processor design, accelerator design, next-generation system, 協調設計, プロセッサ設計, 次世代システム]}
+- {id: fpga_acceleration, name_en: "FPGA / CGRA / dataflow acceleration", name_ja: "FPGA・CGRA・データフロー高速化",
+   keywords: [fpga, cgra, dataflow, high-level synthesis, hls, reconfigurable, low latency hardware, 再構成可能, データフロー, 高位合成, 低遅延]}
+- {id: ai_training_scale, name_en: "Large-scale AI model training", name_ja: "大規模AIモデル学習",
+   keywords: [model training, distributed training, foundation model, large language model training, llm training, parallelism, 大規模学習, 分散学習, 基盤モデル, 大規模言語モデル]}
+- {id: ai_inference_serving, name_en: "AI inference serving / efficiency", name_ja: "AI推論・サービング効率化",
+   keywords: [inference, llm serving, quantization, inference cost, edge inference, cpu inference, 推論, 量子化, 推論コスト, サービング]}
+- {id: ai_surrogate, name_en: "AI surrogates / physics-informed ML for simulation", name_ja: "AIサロゲート・物理インフォームドML",
+   keywords: [surrogate model, surrogate, physics-informed, pinn, neural operator, emulator, reduced-order, サロゲート, 代理モデル, 物理情報, エミュレータ, 縮約モデル]}
+- {id: gnn_scientific_ml, name_en: "Graph / scientific machine learning", name_ja: "グラフ・科学機械学習",
+   keywords: [graph neural network, gnn, scientific machine learning, scientific ml, ai for science, 科学機械学習, グラフニューラル, AI for Science]}
+- {id: uncertainty_quantification, name_en: "Uncertainty quantification / ensembles", name_ja: "不確実性評価・アンサンブル",
+   keywords: [uncertainty quantification, ensemble, monte carlo, sensitivity analysis, probabilistic forecast, 不確実性, アンサンブル, 確率予測, 感度解析]}
+- {id: digital_twin, name_en: "Digital twin platforms", name_ja: "デジタルツイン",
+   keywords: [digital twin, cyber-physical, real-time simulation, smart city, デジタルツイン, 実時間シミュレーション, スマートシティ]}
+- {id: workflow_automation, name_en: "Simulation workflow / big-data pipelines", name_ja: "シミュレーションワークフロー・ビッグデータ処理",
+   keywords: [workflow, data pipeline, big data processing, checkpoint, i/o performance, ワークフロー, ビッグデータ, チェックポイント, データ処理]}
+- {id: cloud_hpc_integration, name_en: "Cloud / HPC integration and secure computing", name_ja: "クラウド・HPC連携・セキュア計算",
+   keywords: [cloud hpc, hybrid cloud, secure computing, confidential computing, container, multi-tenant, クラウド連携, セキュア, コンテナ, マルチテナント]}
+- {id: energy_efficiency, name_en: "Power / energy-efficient computing", name_ja: "省電力・エネルギー効率計算",
+   keywords: [energy efficiency, power consumption, power capping, green computing, carbon, 省電力, 消費電力, 電力効率, 低消費電力]}
+- {id: lattice_physics, name_en: "Lattice / particle-physics Monte Carlo", name_ja: "格子QCD・素粒子シミュレーション",
+   keywords: [lattice qcd, lattice gauge, particle physics, 格子qcd, 格子ゲージ, 素粒子]}
+- {id: discrete_event_sim, name_en: "Agent-based / discrete-event simulation", name_ja: "離散事象・エージェントベースシミュレーション",
+   keywords: [agent-based, discrete event, traffic simulation, logistics simulation, crowd simulation, エージェントベース, 離散事象, 交通シミュレーション, 物流シミュレーション]}
+- {id: structural_biology, name_en: "Structural biology / cryo-EM integration", name_ja: "構造生物学・クライオEM統合",
+   keywords: [cryo-em, structural biology, protein structure, integrative modeling, x-ray scattering, クライオem, 構造生物, 立体構造, 構造予測]}
+- {id: lbm_flow, name_en: "Lattice-Boltzmann / particle-based flow", name_ja: "格子ボルツマン・粒子法流体",
+   keywords: [lattice boltzmann, lbm, particle method, sph, mps, 格子ボルツマン, 粒子法]}
+- {id: mesh_generation, name_en: "Automatic meshing / geometry handling", name_ja: "自動メッシュ生成・形状処理",
+   keywords: [mesh generation, meshing, cad, geometry, voxel, grid generation, メッシュ生成, 格子生成, 形状処理, ボクセル]}
+- {id: hpc_education_adoption, name_en: "HPC adoption / benchmarking services", name_ja: "HPC導入支援・ベンチマーク受託",
+   keywords: [hpc adoption, supercomputer access, benchmarking service, scale-up from workstation, ワークステーション, スパコン利用, 導入支援, ベンチマーク受託]}

@@ -1,0 +1,8 @@
+# Query templates for web-search discovery, per company. {name} = Japanese company name, {name_en} = English name if known.
+# Each result becomes a grade-D `web` observation (a pointer to public text), never proof of a need.
+templates:
+  - {id: rd_challenge, ja: "{name} 研究開発 課題 シミュレーション 解析 高速化"}
+  - {id: hpc_use,      ja: "{name} スーパーコンピュータ 活用 数値解析 計算科学"}
+  - {id: ai_sim,       ja: "{name} AI 物理シミュレーション 代理モデル 設計 取り組み"}
+  - {id: hiring,       ja: "{name} 募集 研究員 シミュレーション 数値解析 エンジニア"}
+excluded_domains: [youtube.com, x.com, twitter.com, facebook.com, instagram.com, tiktok.com]

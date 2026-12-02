@@ -1,0 +1,32 @@
+# AGENTS.md: R-CCS Bridge strawman
+
+Purpose: match R-CCS research assets (capability cards) to industry needs and propose PoC plans. Read README.md first.
+
+## Rules (non-negotiable)
+* No tool or code path may send email/messages or contact a company. Every external-facing output ends at a human gate.
+* Capability cards are claims until a PI approves them. Never set `status='approved'` except through `store.approve()` with a named human approver.
+* Never invent facts, scale numbers or collaborators in cards or plans. Unknown values go in `needs_pi_input`.
+* Public data only in this prototype. Do not add confidential-data handling without a design review.
+* Keep heuristic mode fully functional without network or API keys; LLM steps must fail soft with a warning.
+
+## Layout
+`bridge/store.py` seeding + CRUD · `matcher.py` retrieval/composition/scoring/plan · `llm.py` provider adapter · `archetypes.py` tagging ·
+`collectors/` arXiv, EDINET · `mcp_core.py` hand-written MCP (JSON-RPC) · `api.py` FastAPI + UI (`static/index.html`) · `replay.py` evaluation · `worker.py` scheduler.
+
+## Workflow
+`python -m pytest -q` must stay green (tests set their own temp DB). Add a test with every behaviour change. Seeds in `data/` are upserted only
+when absent; use `bridge seed --force` to overwrite. Dependencies are pinned in `requirements.txt`; each must have a linux/aarch64 wheel (target: Windows 11 on Arm).
+Weights and thresholds in `matcher.py`/`config.py` are placeholders: change them only with replay evidence.
+
+## v0.3 additions
+* `bridge/universe.py` (JPX + EDINET registry, tracking), `bridge/discovery.py` (budgeted discovery, snapshots, prospects), `bridge/collectors/{edinet,openalex,websearch,prior}.py` (company signals), `bridge/teamintel.py` + `bridge/collectors/{teampages,scholarly,arxiv}.py` (team research).
+* Invariants: `needs` and `evidence` rows are immutable observations; synthesized kinds (`prior`, `llm_hypothesis`, `synthetic`) are always `synthetic=1`, grade E; never scrape Google Scholar; never auto-edit an approved capability card (use `card_proposals` + `teamintel.decide`); no code path may send a message to a company or person.
+* Live network collectors are untested in the build sandbox; keep parsers fixture-tested.
+
+## v0.4 additions and release rules
+* Model lists: `aiproviders.parse_models/fetch_models/models/models_draft/autofill_model` normalise each provider's list endpoint; cached in `settings` as `ai_models.<id>`; the UI never hard-codes model names. Layout rule: anything that loads asynchronously beside a button must not change the page height (a shifted Save button swallows the click).
+* `bridge/settings.py` (UI-editable keys/options in the `settings` table, applied to `config` without restart; worker re-applies each loop; secrets never returned by the API), `bridge/aiproviders.py` (registry of OpenAI-compatible/Anthropic providers, `ask()` in parallel, task routing via `llm.chat_json(..., task=...)`), UI split into `bridge/static/{core,views-a,views-b,views-c}.js` + `app.css` (no innerHTML; build DOM with `h()`).
+* Invariants: API keys are write-only through the API; nothing is sent to an external provider except on an explicit user action or a task the user routed to it; routed-task failures fall back to the heuristic with a warning; `external` is derived from the host, never trusted from the client.
+* **Every revision must ship a manual.** Update `docs/MANUAL.md` (served at `/api/manual` and in the Manual tab), copy it to `docs/manuals/MANUAL-v<version>.md`, keep the `rccs.bat` / `rccs.sh` one-command interface (`refresh|restart|update|harvest|status|logs|backup|stop`) working, bump `bridge/__version__` and the image tag in `docker-compose.yml`, and send the manual with the package.
+
+- Company enrichment sources must be fixture-tested, record their origin per fact/link, never store third-party article text, and never fetch a URL without `companyintel.safe_get` (public-host check + robots.txt + size cap).

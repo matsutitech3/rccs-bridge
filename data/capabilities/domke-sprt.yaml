@@ -1,0 +1,35 @@
+team:
+  id: domke-sprt
+  name_en: Supercomputing Performance Research Team
+  name_ja: 高性能計算モデリング研究チーム
+  pi: Jens Domke
+  division: Science of Computing
+  url: https://www.riken.jp/research/labs/r-ccs/supercomput_perf
+capabilities:
+- id: domke-perf-modeling
+  title: Performance modelling, prediction and benchmarking for system design and procurement
+  title_ja: システム設計・調達のための性能モデリング・予測・ベンチマーク
+  summary: >
+    Application and system performance evaluation, extrapolation to future architectures (e.g. large-cache CPUs, matrix engines),
+    and co-design analysis used to decide which hardware best fits a workload mix.
+  summary_ja: >
+    アプリケーション・システムの性能評価、将来アーキテクチャ（大容量キャッシュCPU、行列エンジン等）への外挿、
+    ワークロード構成に最適なハードウェアを決める協調設計分析。
+  archetypes: [perf_modeling, system_codesign, hpc_education_adoption, energy_efficiency, legacy_port_arm]
+  demonstrated_scale: "Fugaku/A64FX and next-generation architecture studies"
+  trl: 6
+  constraints: "Predictions need representative proxy applications or traces from the customer."
+  evidence: [{type: paper, ref: "Domke et al., Matrix Engines for High Performance Computing: A Paragon of Performance or Grasping at Straws?", verified: true}]
+- id: domke-interconnect
+  title: Interconnect topology and routing design (HyperX, InfiniBand routing)
+  title_ja: 相互接続網トポロジ・ルーティング設計（HyperX、InfiniBand）
+  summary: >
+    Network topology and routing research including the first at-scale HyperX implementation and deadlock-free
+    routing algorithms for InfiniBand subnet managers.
+  summary_ja: >
+    HyperXの大規模実装および InfiniBand サブネットマネージャ向けデッドロックフリー経路制御アルゴリズムなど、ネットワークトポロジ・ルーティング研究。
+  archetypes: [interconnect_network, system_codesign, cloud_hpc_integration]
+  demonstrated_scale: "At-scale HyperX prototype (Tokyo Institute of Technology)"
+  trl: 6
+  constraints: "Applies to clusters with programmable fabrics; vendor cooperation needed."
+  evidence: [{type: paper, ref: "Domke et al., HyperX Topology: First at-scale Implementation and Analysis, SC19", verified: true}]

@@ -1,0 +1,51 @@
+team:
+  id: imamura-lpnct
+  name_en: Large-scale Parallel Numerical Computing Technology Research Team
+  name_ja: 大規模並列数値計算技術研究チーム
+  pi: Toshiyuki Imamura
+  division: Science of Computing
+  url: https://www.r-ccs.riken.jp/en/research/labs/lpnctrt/
+capabilities:
+- id: imamura-eigenexa
+  title: EigenExa - high-performance dense eigenvalue solver
+  title_ja: EigenExa：高性能密行列固有値ソルバ
+  summary: >
+    Massively parallel dense symmetric eigenvalue/diagonalisation library (part of KMATHLIB), reported at 1.7 PFLOPS
+    on the K computer, used where large electronic-structure and materials problems are bounded by diagonalisation.
+  summary_ja: >
+    大規模並列密行列固有値問題ライブラリ（KMATHLIBの一部）。京コンピュータで1.7 PFLOPSを記録。大規模電子状態計算・材料計算で
+    対角化がボトルネックとなる問題に適用可能。
+  archetypes: [eigen_solver, quantum_chemistry, materials_discovery, mixed_precision]
+  demonstrated_scale: "1.7 PFLOPS on K (16% of peak); Fugaku-era figures: PI to confirm"
+  trl: 8
+  constraints: "Dense O(N^3) scaling limits problem size; integration with the customer's application code required."
+  evidence: [{type: team_page, ref: "R-CCS Imamura team page / EigenExa project page", url: "https://www.r-ccs.riken.jp/labs/lpnctrt/projects/eigenexa", verified: true}]
+- id: imamura-mixed-precision
+  title: Mixed / minimal-precision numerical computing and Ozaki-scheme FP64 emulation
+  title_ja: 混合精度・最小精度計算とOzaki scheme によるFP64エミュレーション
+  summary: >
+    Methods to run double-precision numerical workloads on low-precision matrix hardware (including FP8/INT8
+    tensor cores) with controlled accuracy, and to tune precision per kernel; relevant to GPU-heavy next-generation systems
+    where native FP64 throughput is limited.
+  summary_ja: >
+    低精度行列演算器（FP8/INT8テンソルコア等）上で、精度を制御しつつ倍精度数値計算を実行する手法と、カーネルごとの精度チューニング。
+    倍精度性能が限られる次世代GPU系システムで有用。
+  archetypes: [mixed_precision, legacy_port_arm, eigen_solver, sparse_linear_solver, fft_spectral]
+  demonstrated_scale: "Kernel- to library-level demonstrations (details: PI to confirm)"
+  trl: 5
+  constraints: "Accuracy guarantees are algorithm-specific; end-application validation needed per customer code."
+  evidence: [{type: team_page, ref: "Team keywords: mixed-precision, minimal-precision computing; Ozaki Scheme II papers with Uchino", verified: true}]
+- id: imamura-lbm-letkf
+  title: Continuous data assimilation of lattice-Boltzmann LES (LBM-LETKF) and sparse solvers
+  title_ja: 格子ボルツマンLESの連続データ同化（LBM-LETKF）と疎行列ソルバ
+  summary: >
+    Coupling lattice-Boltzmann large-eddy simulation with ensemble Kalman filtering to continuously fit flow simulations
+    to sensor data; plus scalable sparse linear solver components.
+  summary_ja: >
+    格子ボルツマン法LESとアンサンブルカルマンフィルタ（LETKF）を結合し、センサデータに流れ場シミュレーションを逐次適合させる手法。
+    併せてスケーラブルな疎行列ソルバ部品を提供。
+  archetypes: [data_assimilation, lbm_flow, les_turbulence, sparse_linear_solver, digital_twin]
+  demonstrated_scale: "Research demonstrations (Uchino & Imamura, Fluid Dynamics Research 2023)"
+  trl: 4
+  constraints: "Research prototype; sensor-model design is application-specific."
+  evidence: [{type: paper, ref: "Y. Uchino, T. Imamura, Fluid Dynamics Research 55(6), 2023", verified: true}]

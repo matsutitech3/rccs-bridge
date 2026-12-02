@@ -1,0 +1,38 @@
+team:
+  id: wahib-hpais
+  name_en: High Performance Artificial Intelligence Systems Research Team
+  name_ja: 高性能人工知能システム研究チーム
+  pi: Mohamed Wahib
+  division: Science of Computing
+  url: https://www.r-ccs.riken.jp/en/research/labs/
+capabilities:
+- id: wahib-dl-scaling
+  title: Scaling deep-learning training on supercomputers (memory, parallelism, communication)
+  title_ja: スーパーコンピュータ上での深層学習の大規模化（メモリ・並列化・通信）
+  summary: >
+    Systems-level techniques to train large models and process large inputs beyond single-device memory:
+    hybrid and spatial/model parallelism, memory-footprint reduction, communication optimisation and
+    performance modelling of AI workloads on Fugaku and GPU supercomputers.
+  summary_ja: >
+    単一デバイスのメモリを超える大規模モデル・大規模入力を扱うためのハイブリッド/空間/モデル並列、メモリ削減、通信最適化、
+    AIワークロードの性能モデリング。富岳およびGPUスパコン上で実施。
+  archetypes: [ai_training_scale, perf_modeling, gnn_scientific_ml, legacy_port_arm]
+  demonstrated_scale: "Multi-node training on Fugaku / GPU clusters (figures: PI to confirm)"
+  trl: 5
+  constraints: "Research-grade code; productisation and support are the customer's responsibility."
+  evidence: [{type: team_page, ref: "R-CCS research teams page", verified: false}]
+  needs_pi_input: "Flagship results, scale numbers, frameworks supported, industrial collaborations."
+- id: wahib-ai-hpc-kernels
+  title: Performance engineering of AI and scientific kernels on matrix engines and low precision
+  title_ja: 行列エンジン・低精度演算におけるAI/科学計算カーネルの性能最適化
+  summary: >
+    Mapping AI and HPC kernels onto matrix engines and reduced-precision units, including analysis of whether
+    matrix engines pay off for HPC, kernel generation and auto-tuning for new accelerators.
+  summary_ja: >
+    AI・HPCカーネルを行列エンジンや低精度演算器にマッピングする研究。行列エンジンのHPCへの有効性分析、カーネル生成・自動チューニングを含む。
+  archetypes: [mixed_precision, ai_inference_serving, perf_modeling, system_codesign]
+  demonstrated_scale: "Kernel- and node-level studies (details: PI to confirm)"
+  trl: 4
+  constraints: "Mostly kernel/node-level; end-to-end application gains vary."
+  evidence: [{type: paper, ref: "Domke et al., 'Matrix Engines for High Performance Computing: A Paragon of Performance or Grasping at Straws?' (co-author M. Wahib)", verified: true}]
+  needs_pi_input: "Which accelerators are currently covered."

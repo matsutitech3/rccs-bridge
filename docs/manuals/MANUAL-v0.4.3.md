@@ -1,0 +1,148 @@
+# R-CCS Bridge — Operating manual (v0.4.3, 2026-12-01)
+
+R-CCS Bridge matches R-CCS research assets (capability cards of each team) with industry needs and scores proposals. It runs on this PC in Docker and is used in the browser at **http://127.0.0.1:8080**. Nothing is ever sent to a company or a person; every external-facing output ends at a human decision.
+
+## 1. The one command
+
+Where it lives: the install folder, `C:\Users\matsu\OneDrive\お気に入り\ドキュメント\rccs-bridge` on your PC, which holds `rccs.bat` (Windows) and `rccs.sh` (macOS/Linux). `rccs` only works from inside that folder unless you run the one-time step below. Open a terminal there (or double-click `rccs.bat`) and run:
+
+```
+rccs
+```
+
+That is the same as `rccs refresh`: it rebuilds the image from the files in the folder, restarts the API and the worker, waits until the service is healthy and opens the browser. Your data (database, saved keys, AI providers) lives in a Docker volume and is **kept**; your `.env` is **kept**.
+
+| Command | What it does |
+|---|---|
+| `rccs` or `rccs refresh` | Rebuild and restart everything, wait until healthy, open the browser. |
+| `rccs restart` | Restart without rebuilding (use after editing `.env` or `data\*.yaml`). |
+| `rccs update C:\path\rccs-bridge-v0.4.zip` | Unpack a new version over this folder (keeps `.env`, backs up your `data\*.yaml`), then refresh. |
+| `rccs harvest` | Collect now: refresh all teams from public sources and run a company-discovery cycle. |
+| `rccs status` | Show health, counts and which keys are set. |
+| `rccs logs` | Last 80 log lines of the API and worker. |
+| `rccs backup` | Copy the database to `backup\bridge-YYYYMMDD-HHMM.db`. |
+| `rccs stop` | Stop the service (data is kept). |
+| `rccs path` | One time only: make `rccs` work from any folder (adds the install folder to your user PATH). Same as double-clicking `rccs-path.bat`. Then open a **new** terminal. |
+
+On macOS/Linux use `./rccs.sh` with the same commands (`./rccs.sh path` links `~/.local/bin/rccs`).
+
+**Typing `rccs` says "not recognized"?** (1) You are not inside the install folder: run `cd` to it first, or run `rccs path` once. (2) In PowerShell the current folder is not searched: type `.\rccs` (or `.\rccs.bat`), or run `rccs path`.
+
+> Requirement: Docker Desktop must be running. The first build takes a few minutes; later ones are quick.
+
+## 2. Keys and options (Settings tab)
+
+Open **Settings**. Values saved there are stored in the local database, applied immediately (**no restart**) and override `.env`. Secrets are never shown again, only their last four characters. **Reset** returns a field to its `.env` value. Every key has a **Test** button.
+
+### 2.1 Set the OpenAlex key
+
+1. Create a free account at https://openalex.org and open https://openalex.org/settings/api. Copy the key.
+2. Settings → Research sources → **OpenAlex API key**: paste the key, press **Test** (it tests what you pasted; expect `HTTP 200`), then press the blue **Save Research sources** button at the bottom of that group. Test alone does not save. The badge next to the field changes to *set …1234* once saved.
+3. Research teams → pick a team → **Refresh from public sources**. OpenAlex now resolves the author by name; the result is marked *unverified* until you press **Confirm** in the team's **Sources** tab.
+
+Alternative without the UI: add `OPENALEX_API_KEY=...` to `.env`, then run `rccs restart`.
+
+### 2.2 Other keys
+
+| Key | Needed for | Cost |
+|---|---|---|
+| EDINET API key | Real company signals (issues text, R&D expense) from Japanese securities reports | free |
+| Semantic Scholar key | Higher rate limits for team publications (works without) | free |
+| SerpAPI key | Google Scholar author profiles, one call per researcher | paid third party |
+| Web search provider + key | Web-search company signals (Brave, Tavily, Google PSE, SearXNG) | provider-dependent |
+
+### 2.3 Is there a Google Scholar API?
+
+No. Google offers no official Scholar API, and scraping it violates its terms and is blocked quickly. Options, best first:
+
+1. **Do not depend on Scholar.** For each researcher the system already collects publications from the team page, arXiv, Semantic Scholar, Crossref and OpenAlex without any Scholar access. This covers most of what Scholar shows.
+2. **SerpAPI (paid)** has a "Google Scholar Author" endpoint that returns a profile's articles as JSON, one request per researcher; looping over all teams is the "batch". Set the SerpAPI key in Settings and add the researcher's `scholar_user` (the id after `user=` in their profile URL) in the team's Sources tab.
+3. **The researcher exports their own profile** (Scholar profile → select all → Export → CSV or BibTeX) and you paste it into Research teams → Sources → *Import from Google Scholar*.
+
+DBLP currently answers automated clients with a bot-check page, so it cannot be used; the system reports this instead of failing silently.
+
+## 3. AI models (AI models tab)
+
+Register as many AI services as you like and use them in three ways.
+
+1. **Register.** Choose a provider (Anthropic, OpenAI, Google Gemini, Mistral, xAI, DeepSeek, Groq, OpenRouter, llama.cpp or Ollama on this PC, or any OpenAI-compatible URL). The form fills the endpoint and shows where to get a key. Paste the key (or `env:NAME` to read an environment variable) and **Save**.
+2. **Pick the model from the provider's own list.** As soon as the endpoint (and key, where one is needed) is entered, the form asks the provider which models it offers and fills the **Model** drop-down: chat models first, newest first, with the provider's display name where it gives one. Under the drop-down you see what the provider reports about the selected model: display name, context size, release date, price (OpenRouter), and description. Embedding, audio and image models are listed in a separate group. **↻ Fetch models** reloads the list. If you save without choosing, the app picks the only chat model (typical for llama.cpp/Ollama) or the newest one and tells you which; change it later on the card. If a provider offers no list, choose **Other…** and type the name. Lists are cached; **↻ Models** on a card refreshes them.
+   - **Several models from one service:** press **+ Another model** on a card. The new entry reuses that card's key; give it a name and pick a different model. Each entry can be tested, routed and asked separately.
+   - **Change a model later:** use the drop-down on the card; it saves immediately.
+   - **Test:** press **Test** on a card to send a one-word prompt.
+3. **Use.**
+   - **Ask panels** (on every company, team and match result): tick one or more providers, optionally choose a different model for each from its drop-down (for this question only), review and edit the prompt that will be sent, press **Send**. Answers appear side by side with the model used.
+   - **Task routing**: send an internal task to a chosen model — match topic/plan, match scoring, team direction summary, company hypotheses. Default is the `.env` model, otherwise the deterministic heuristic.
+
+Privacy: keys are stored in the local database on this PC, never in the browser. A provider tagged **external** receives data only when you press Send or when you route a task to it (routed tasks also run in the daily background jobs). Public data only — do not put confidential company information into prompts.
+
+## 4. Companies
+
+- **Registry**: JPX listed companies + EDINET code list (Status → *Download & load JPX + EDINET lists*, then *Re-apply tracking rules*). Tracking rules are in `data\universe.yaml`.
+- **Browse** (Companies): search by name or code, filter by industry, size, signal status; sort by signals. Select a company for **Overview** (evidence mix, problem archetypes, R&D expense by year, best-fitting R-CCS teams), **Signals** (timeline with grade, source link and snippet), **History & checks**.
+- **Evidence grades**: A direct inquiry or meeting · B company's own stated challenge (IR) · C indirect (R&D direction, patents, publications) · D web/news/manual · E synthesized hypothesis. **E is never evidence.** Real evidence always outranks E in Prospects.
+- **Prospects** ranks tracked companies by capability fit (45 %), evidence strength (35 %) and R&D scale (20 %).
+- A company becomes interesting only when it has real signals: set the EDINET key, run discovery (Status → *Run discovery cycle*), or let the worker do it daily.
+
+## 5. Research teams and assets
+
+- **Overview**: counts, current research direction (archetype weights from the last 24 months), publications per year, attribution confidence.
+- **Assets**: the team's capability cards. Cards are *draft* until the PI approves them (**Approve**); **Edit** changes a card and returns it to draft. Never edit approved claims without the PI.
+- **Publications**: every harvested item with source, venue and confidence. Filter by year, source, confidence.
+- **Proposals**: card updates suggested from new publications. Nothing changes without **Accept** or **Reject** by a named person.
+- **Sources**: the pages and author ids used. **Confirm** an auto-resolved author id once you have checked it. Add ids manually (`s2_author`, `openalex_author`, `orcid`, `scholar_user`, `alias`).
+- **Refresh from public sources** shows what each source did (new items, errors, notes such as "no dblp_pid configured").
+
+Confidence: *high* = confirmed author or RIKEN affiliation in the record; *medium* = single plausible namesake or merged from several sources; *low* = name match only.
+
+## 6. Matching
+
+Match → choose a need (or write one) → **Run match**. You get the detected problem archetypes, a proposed R&D topic, composition of teams, plan, scores S/I/F/St and ranked teams. Rate each team 0–3 (this feeds evaluation). **Ask other models** gives second opinions. A company's *Match latest signal* button jumps here.
+
+## 7. Files and data
+
+| Path | Purpose |
+|---|---|
+| `.env` | Settings that need a restart (port, default LLM). Never overwritten by updates. |
+| `data\*.yaml` | Teams, capability cards, archetypes, tracking rules, search queries. Safe to edit; `rccs restart` to reload. `rccs update` backs them up to `data\_backup\<time>`. |
+| Docker volume `bridge-data` | The database (and saved keys). Use `rccs backup` before big changes. |
+| `docs\MANUAL.md` | This manual (also shown in the Manual tab). |
+
+## 8. Troubleshooting
+
+| Symptom | Fix |
+|---|---|
+| `rccs` says Docker is not running | Start Docker Desktop, wait for the whale icon to settle, retry. |
+| Page does not load | `rccs status`, then `rccs logs`. Port in use: set `BRIDGE_PORT` in `.env`, `rccs restart`. |
+| Team refresh finds nothing | Read the result table under the button. *Not yet confirmed* is normal; *429* means rate limit (set a Semantic Scholar key, retry later). |
+| Test shows `HTTP 401/403` | The key was rejected: re-copy it; check it is the API key, not a password. |
+| AI provider `HTTP 404` | Wrong model name or base URL: press **↻ Fetch models** and choose from the list. |
+| Model drop-down says *Could not list models* | The key or URL is wrong, or the provider has no list endpoint. Check the message under the drop-down; choose **Other…** to type a name. |
+| Local LLM unreachable | Use `http://host.docker.internal:<port>/v1`; start llama-server with `--host 0.0.0.0`. |
+| Companies tab is empty | Status → *Download & load JPX + EDINET lists*. |
+
+## 9. What changed
+
+### v0.4.3
+- Settings → **Test** now tests the key that is in the box, saved or not (before, it only tested the saved key and answered "no key set" if you pressed Test before Save). After a good test of an unsaved key a **save it** link appears. Saving is still the **Save <group>** button at the bottom of each group.
+
+### v0.4.2
+- `rccs path` (or double-click `rccs-path.bat`) makes the `rccs` command work from any folder and any terminal; run it once, then open a new terminal.
+- `rccs update` now runs from a temporary copy of the script, so replacing `rccs.bat` during an update can no longer derail it.
+- The worker no longer shows "unhealthy" in `rccs status` (it has no web server; the check belonged to the API).
+- If you have more than one `rccs-bridge` folder (for example an old `C:\rccs-bridge`), use only one: all copies share the same Docker project and database volume.
+
+### v0.4.1
+- Model drop-downs: the model of every AI provider is chosen from the list the provider itself publishes (names, context size, release date, price, description); fetched automatically when you register, cached, refreshable.
+- Automatic model choice when you save without one; **+ Another model** registers a second model of the same service with the same key; per-question model choice in Ask panels.
+- Fixes: tabs now refresh after Save/Delete/Enable (the view stayed stale when the address did not change); a loading message could shift the page so that the first click on Save was lost.
+
+### v0.4.0
+
+- Settings tab: keys and collector options editable in the browser, tested, applied without restart.
+- AI models tab: register several providers by API key, test, list models, ask many at once, route internal tasks.
+- New browsing UI for companies (filters, evidence mix, archetypes, R&D, best-fitting teams, signal timeline) and teams (overview, assets, publications, proposals, sources).
+- `rccs` one-command refresh/restart/update/harvest/backup scripts; this manual.
+- Fixes: team refresh no longer empty (arXiv full-name search, Semantic Scholar, Crossref); race between API and worker on shared papers.
+
+Known limits: Google Scholar and DBLP are not available for automatic collection; real company signals need an EDINET key; the 11 R-CCS teams not yet registered have no cards; capability cards remain drafts until approved by their PIs.

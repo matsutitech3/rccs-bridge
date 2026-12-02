@@ -1,0 +1,36 @@
+# Generic, sector-level priors: which simulation / HPC / AI problem archetypes are typical in a JPX 33-sector industry.
+# General industry knowledge, NOT a statement by any company. Used only to create grade-E "prior" observations so a real
+# company has a hypothesis until real signals arrive. Curator review pending.
+priors:
+  輸送用機器: {archetypes: [cfd_external_aero, structural_crash, cfd_thermal_flow, cfd_combustion, materials_discovery, ai_surrogate, topology_optimization, multiphysics_coupling],
+             note: "vehicle aerodynamics, crash, thermal and powertrain simulation; battery and electrification materials"}
+  電気機器: {archetypes: [electromagnetics, cfd_thermal_flow, materials_discovery, fpga_acceleration, ai_inference_serving, system_codesign],
+           note: "electromagnetic and thermal design, semiconductor/device materials, edge AI hardware"}
+  機械: {archetypes: [cfd_thermal_flow, structural_crash, topology_optimization, digital_twin, ai_surrogate, multiphysics_coupling],
+       note: "machine design simulation, digital twins, surrogate-based design exploration"}
+  化学: {archetypes: [quantum_chemistry, materials_discovery, md_biomolecular, cfd_combustion, ai_surrogate],
+       note: "catalyst and materials discovery, process and reaction simulation"}
+  医薬品: {archetypes: [drug_discovery, md_biomolecular, enhanced_sampling, structural_biology, cellular_scale_md],
+         note: "computational drug discovery, binding free energy, structural biology"}
+  精密機器: {archetypes: [electromagnetics, cfd_thermal_flow, ai_inference_serving, materials_discovery],
+         note: "optical/EM design, device thermal management, embedded AI"}
+  鉄鋼: {archetypes: [materials_discovery, cfd_thermal_flow, multiphysics_coupling, ai_surrogate],
+       note: "process (furnace, casting) simulation and alloy design"}
+  非鉄金属: {archetypes: [materials_discovery, quantum_chemistry, cfd_thermal_flow], note: "alloy, battery and electronic materials"}
+  金属製品: {archetypes: [structural_crash, topology_optimization, cfd_thermal_flow], note: "forming/casting simulation, lightweight design"}
+  ガラス・土石製品: {archetypes: [materials_discovery, cfd_thermal_flow, md_biomolecular], note: "glass/ceramic materials and furnace simulation"}
+  ゴム製品: {archetypes: [materials_discovery, structural_crash, md_biomolecular], note: "polymer and tire materials and structural simulation"}
+  石油・石炭製品: {archetypes: [quantum_chemistry, cfd_combustion, materials_discovery], note: "catalysts, combustion, new-fuel chemistry"}
+  電気・ガス業: {archetypes: [weather_nowcast, renewable_forecast, climate_projection, cfd_combustion, digital_twin, uncertainty_quantification],
+              note: "weather and renewable output forecasting, climate risk, combustion for hydrogen/ammonia"}
+  建設業: {archetypes: [disaster_simulation, urban_environment, structural_crash, cfd_thermal_flow, digital_twin],
+         note: "disaster and structural simulation, building environment, HVAC"}
+  情報・通信業: {archetypes: [ai_training_scale, ai_inference_serving, cloud_hpc_integration, energy_efficiency, quantum_circuit_sim],
+              note: "AI training/inference infrastructure, energy efficiency, quantum-HPC"}
+  食料品: {archetypes: [cfd_thermal_flow, md_biomolecular, ai_surrogate], note: "process heat/flow simulation and food-science modelling"}
+  繊維製品: {archetypes: [materials_discovery, md_biomolecular], note: "fibre and functional-materials modelling"}
+  保険業: {archetypes: [climate_projection, weather_nowcast, disaster_simulation, uncertainty_quantification],
+         note: "catastrophe and climate-risk modelling"}
+  陸運業: {archetypes: [weather_nowcast, discrete_event_sim, cfd_external_aero], note: "operations simulation, weather impact, train aerodynamics"}
+  空運業: {archetypes: [weather_nowcast, cfd_external_aero, discrete_event_sim], note: "weather, aerodynamics, operations"}
+  海運業: {archetypes: [weather_nowcast, cfd_external_aero, discrete_event_sim], note: "weather routing, hull hydrodynamics"}

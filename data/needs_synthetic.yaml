@@ -1,0 +1,27 @@
+# SYNTHETIC demo needs. They are NOT real company statements. They exist only so the pipeline can be exercised
+# before real signals (EDINET, patents, intake) are loaded. Grade E. Remove with: python -m bridge.cli purge-synthetic
+needs:
+- {company: "Automotive OEM (synthetic)", sector: Automotive, title: "Reduce wind-tunnel dependence for full-vehicle aerodynamics",
+   text: "We want to evaluate drag and crosswind stability of full vehicle designs with unsteady CFD at high fidelity within a day of turnaround, including underbody and cooling flow, to reduce wind tunnel campaigns. 風洞試験の回数を減らすため、実車スケールの非定常空力解析を短時間で行いたい。", rd_spend_jpy_m: 150000}
+- {company: "Automotive Tier-1 (synthetic)", sector: Automotive, title: "Cabin airflow and virus aerosol exposure with fast design iteration",
+   text: "Cabin HVAC airflow and aerosol exposure simulation for vehicles, plus AI surrogate models so designers can iterate in minutes rather than hours. 車室内の空調気流とエアロゾル曝露の解析、およびAIサロゲートによる高速設計探索。", rd_spend_jpy_m: 40000}
+- {company: "Pharmaceutical company (synthetic)", sector: Pharma, title: "Binding free-energy prediction for lead optimisation",
+   text: "Improve accuracy and throughput of molecular dynamics based binding affinity prediction with enhanced sampling for membrane protein targets. 膜タンパク質標的に対する分子動力学ベースの結合親和性予測の精度とスループット向上。", rd_spend_jpy_m: 300000}
+- {company: "Property insurer (synthetic)", sector: Insurance, title: "Localised heavy-rain nowcasting for loss prevention",
+   text: "Short-range, high-resolution heavy rain and guerrilla rainstorm nowcasting using radar data assimilation to warn customers 10-30 minutes ahead. ゲリラ豪雨のナウキャストをレーダデータ同化で高精度化したい。", rd_spend_jpy_m: 8000}
+- {company: "Electric utility (synthetic)", sector: Energy, title: "Hourly wind and solar generation forecast at plant scale",
+   text: "High-resolution weather modelling to forecast wind and solar output at plant scale with uncertainty estimates for grid balancing. 風力・太陽光発電量の高解像度予測と不確実性評価。", rd_spend_jpy_m: 60000}
+- {company: "Semiconductor materials maker (synthetic)", sector: Materials, title: "Large electronic-structure calculations bounded by diagonalisation",
+   text: "Our density functional theory workflow for catalyst and battery material screening is limited by dense eigenvalue problems at large matrix sizes. 触媒・電池材料探索のDFT計算で大規模な固有値問題がボトルネックになっている。", rd_spend_jpy_m: 120000}
+- {company: "AI startup (synthetic)", sector: AI, title: "Cheaper inference for large language models on CPU infrastructure",
+   text: "Reduce cost of LLM inference with quantization and efficient serving on Arm CPU based infrastructure, and scale distributed training beyond single-node memory. Arm CPU上でのLLM推論コスト削減と、分散学習の大規模化。", rd_spend_jpy_m: 3000}
+- {company: "Telecom equipment maker (synthetic)", sector: Telecom, title: "Low-latency FPGA processing for signal decoding",
+   text: "We need low-latency stream processing on FPGA with high-level synthesis for signal decoding, and power-efficient dataflow accelerators. 信号復号のための低遅延FPGAストリーム処理と省電力データフロー高速化。", rd_spend_jpy_m: 50000}
+- {company: "Cloud operator (synthetic)", sector: IT, title: "Predict application performance before buying the next HPC cluster",
+   text: "Performance prediction and benchmark-based procurement guidance for our HPC and AI cluster, covering network topology and routing choices. 次期HPC/AIクラスタ調達のための性能予測、ネットワークトポロジとルーティングの検討。", rd_spend_jpy_m: 20000}
+- {company: "Construction company (synthetic)", sector: Construction, title: "Urban flood and earthquake simulation for district-scale risk maps",
+   text: "City-scale flood, tsunami and earthquake damage simulation with automatic structural modelling from public data for district risk maps and evacuation planning. 地区スケールの浸水・津波・地震被害の自動モデル化とシミュレーション。", rd_spend_jpy_m: 25000}
+- {company: "Quantum startup (synthetic)", sector: Quantum, title: "Real-time decoder for surface-code error correction",
+   text: "Real-time decoding for quantum error correction needs FPGA acceleration and tight coupling with HPC. 量子誤り訂正のリアルタイムデコーダをFPGAとHPC連携で実現したい。", rd_spend_jpy_m: 5000}
+- {company: "Chemical company (synthetic)", sector: Chemicals, title: "Keep FP64 legacy solver fast on FP64-poor GPU systems",
+   text: "Our legacy double-precision solvers must move to GPU systems with limited native FP64; we need mixed precision and FP64 emulation with accuracy guarantees, and code porting support. 倍精度ソルバを倍精度性能の低いGPUへ移行するための混合精度・FP64エミュレーション。", rd_spend_jpy_m: 90000}

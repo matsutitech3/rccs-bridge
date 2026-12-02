@@ -1,0 +1,6 @@
+# Replay cases: need_text must contain ONLY information that was public BEFORE the engagement began.
+# These three are SYNTHETIC illustrations of the format. Replace with 10-20 real past R-CCS engagements.
+cases:
+- {id: example-aero, truth_teams: [tsubokura-cpus], need_text: "An automaker wants to cut wind tunnel testing by running unsteady full-vehicle CFD at scale. 風洞試験を減らしたい。"}
+- {id: example-weather, truth_teams: [miyoshi-da], need_text: "An insurer needs 30-minute heavy rain nowcasts from radar data assimilation. ゲリラ豪雨のナウキャスト。"}
+- {id: example-eigen, truth_teams: [imamura-lpnct], need_text: "A materials maker's DFT workflow is limited by large dense eigenvalue problems. 固有値問題がボトルネック。"}

@@ -1,0 +1,35 @@
+team:
+  id: tomita-ccs
+  name_en: Computational Climate Science Research Team
+  name_ja: 気候変動リスク予測研究チーム
+  pi: Hirofumi Tomita
+  division: Science by Computing
+  url: https://www.r-ccs.riken.jp/en/research/labs/
+capabilities:
+- id: tomita-scale-les
+  title: SCALE - scalable cloud-resolving / large-eddy atmospheric modelling
+  title_ja: SCALE：スケーラブルな雲解像・LES大気モデル
+  summary: >
+    Atmospheric modelling library and regional/LES model (SCALE) for cloud-resolving, urban-scale and
+    high-resolution environmental simulation, used as the forecast model in data-assimilation systems.
+  summary_ja: >
+    雲解像・都市スケール・高解像度環境シミュレーションのための大気モデルライブラリおよび領域/LESモデル（SCALE）。データ同化システムの予報モデルとしても利用。
+  archetypes: [climate_projection, urban_environment, les_turbulence, weather_nowcast, renewable_forecast, legacy_port_arm]
+  demonstrated_scale: "Fugaku-scale regional/LES runs (details: PI to confirm)"
+  trl: 7
+  constraints: "Needs boundary data and domain-specific configuration per use case."
+  evidence: [{type: paper, ref: "Ren, Kawai, Hoshino, Tomita, Katagiri, Mukunoki, Nishizawa, 'Learning-Augmented Performance Model for Tensor Product Factorization in High-Order FEM', arXiv:2601.06886", verified: true}]
+- id: tomita-disaster-urban-model
+  title: Automatic urban structure modelling for disaster simulation
+  title_ja: 都市構造の自動モデル化による防災・減災シミュレーション
+  summary: >
+    Automatic generation of city-scale structural models from public geospatial data as input to earthquake, tsunami,
+    flood and evacuation simulations.
+  summary_ja: >
+    公開地理空間データから都市スケールの構造モデルを自動生成し、地震・津波・浸水・避難シミュレーションの入力とする。
+  archetypes: [disaster_simulation, urban_environment, digital_twin, mesh_generation, discrete_event_sim]
+  demonstrated_scale: "City-scale models (details: PI to confirm)"
+  trl: 5
+  constraints: "Model fidelity depends on input data availability; liability for risk maps."
+  evidence: [{type: team_page, ref: "R-CCS: Automatic Urban Structure Modeling Team (under Computational Disaster Mitigation and Reduction Research Team)", verified: true}]
+  needs_pi_input: "Confirm the team scope and current leadership of the disaster-mitigation team."

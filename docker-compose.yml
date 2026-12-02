@@ -1,0 +1,46 @@
+name: rccs-bridge
+
+x-bridge: &bridge
+  build: .
+  image: rccs-bridge:0.4.8
+  env_file:
+    - path: .env
+      required: false
+  environment:
+    BRIDGE_DB: /var/lib/bridge/bridge.db
+  volumes:
+    # SQLite lives on a Docker NAMED volume (Linux ext4 inside the WSL2 VM). Never bind-mount an NTFS folder for it.
+    - bridge-data:/var/lib/bridge
+    # Seed/config files are plain text and safe to edit from Windows (data\*.yaml, universe.yaml).
+    - ./data:/app/data
+  extra_hosts:
+    - "host.docker.internal:host-gateway"   # reach llama-server on the host (Docker Desktop provides this name already)
+  restart: unless-stopped
+
+services:
+  api:
+    <<: *bridge
+    command: ["uvicorn", "bridge.api:app", "--host", "0.0.0.0", "--port", "8080"]
+    ports:
+      - "127.0.0.1:${BRIDGE_PORT:-8080}:8080"   # localhost only: there is no authentication in this strawman
+
+  worker:
+    <<: *bridge
+    command: ["python", "-m", "bridge.worker"]
+    healthcheck:
+      disable: true   # the worker has no web server; the image's HTTP check belongs to the api service
+    depends_on:
+      api:
+        condition: service_healthy
+
+  # Optional local LLM:  docker compose --profile llm up -d   (CPU-only on this PC: slow; use small models)
+  ollama:
+    profiles: ["llm"]
+    image: ollama/ollama:latest
+    volumes:
+      - ollama-models:/root/.ollama
+    restart: unless-stopped
+
+volumes:
+  bridge-data:
+  ollama-models:

@@ -1,0 +1,35 @@
+team:
+  id: sugita-cb
+  name_en: Computational Biophysics Research Team
+  name_ja: 計算生物物理研究チーム
+  pi: Yuji Sugita
+  division: Science by Computing
+  url: https://www.r-ccs.riken.jp/en/research/labs/
+capabilities:
+- id: sugita-genesis-md
+  title: GENESIS - massively parallel molecular dynamics with enhanced sampling
+  title_ja: GENESIS：大規模並列分子動力学と拡張アンサンブル法
+  summary: >
+    Molecular dynamics software (GENESIS) with replica-exchange and related enhanced-sampling methods, QM/MM and
+    coarse-grained models, scalable on Fugaku, used for protein dynamics, ligand binding and membrane systems.
+  summary_ja: >
+    レプリカ交換法等の拡張アンサンブル法、QM/MM、粗視化モデルを備えた分子動力学ソフトウェア GENESIS。富岳上でスケールし、
+    タンパク質動態・リガンド結合・膜系に応用される。
+  archetypes: [md_biomolecular, enhanced_sampling, drug_discovery, quantum_chemistry]
+  demonstrated_scale: "Large biomolecular systems on Fugaku (figures: PI to confirm)"
+  trl: 8
+  constraints: "Force-field accuracy limits quantitative affinity prediction; target-specific validation needed."
+  evidence: [{type: software, ref: "GENESIS MD software, developed by the Sugita team", verified: true}]
+- id: sugita-cellular-md
+  title: Cell-scale molecular simulation of crowded cellular environments
+  title_ja: 細胞スケールの分子混雑環境シミュレーション
+  summary: >
+    Very large-scale MD of crowded cytoplasm-like environments to study how crowding affects biomolecular behaviour,
+    relevant to biologics formulation and intracellular drug behaviour.
+  summary_ja: >
+    細胞質様の分子混雑環境の超大規模MDにより、混雑が生体分子の挙動に与える影響を調べる。バイオ医薬の製剤設計や細胞内薬物挙動に関連。
+  archetypes: [cellular_scale_md, md_biomolecular, structural_biology]
+  demonstrated_scale: "Up to ~10^9-atom class on Fugaku (PI to confirm)"
+  trl: 4
+  constraints: "Research demonstrations; conversion into industrial protocols not yet established."
+  evidence: [{type: team_page, ref: "R-CCS Computational Biophysics Research Team", verified: false}]

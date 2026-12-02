@@ -1,0 +1,41 @@
+# DRAFT capability cards, agent-drafted from public team pages and publications. NOT approved by the PI.
+team:
+  id: tsubokura-cpus
+  name_en: Complex Phenomena Unified Simulation Research Team
+  name_ja: 複雑現象統合シミュレーション研究チーム
+  pi: Makoto Tsubokura
+  division: Science by Computing
+  url: https://www.r-ccs.riken.jp/en/research/labs/
+capabilities:
+- id: tsubokura-vehicle-aero
+  title: Large-scale unsteady vehicle aerodynamics on block-structured Cartesian grids
+  title_ja: ブロック構造直交格子による大規模非定常車両空力解析
+  summary: >
+    Massively parallel unsteady CFD/LES for full-vehicle external aerodynamics (drag, lift, wake, underbody and
+    cooling flows, crosswind stability) using block-structured Cartesian grids with automatic grid generation to
+    cut preprocessing time, run on Fugaku-class systems. Aimed at replacing part of wind-tunnel and test-track
+    campaigns with simulation.
+  summary_ja: >
+    ブロック構造直交格子と自動格子生成を用いた、実車スケールの大規模非定常CFD/LES。空気抵抗、揚力、後流、床下流れ、冷却風、
+    横風安定性などを富岳級システムで解析し、風洞試験・走行試験の一部をシミュレーションで代替することを目指す。
+  archetypes: [cfd_external_aero, les_turbulence, mesh_generation, cfd_thermal_flow, multiphysics_coupling]
+  demonstrated_scale: "Full-vehicle unsteady CFD at billion-cell class on Fugaku (exact figure: PI to confirm)"
+  trl: 7
+  constraints: "Commercial-code workflow integration and result-accuracy validation against tunnel data are customer-specific; confidentiality of vehicle geometry."
+  evidence: [{type: team_page, ref: "R-CCS research teams page", verified: false}]
+  needs_pi_input: "Exact grid size, wall-clock per case, list of past industrial engagements (names optional), validated cases."
+- id: tsubokura-aerosol-dispersion
+  title: Droplet / aerosol dispersion and indoor airflow simulation for infection-risk assessment
+  title_ja: 飛沫・エアロゾル拡散と室内気流シミュレーション（感染リスク評価）
+  summary: >
+    Coupled airflow and droplet/aerosol transport simulation in offices, vehicles, trains and public spaces to
+    evaluate ventilation and layout against infection risk; developed and publicly demonstrated on Fugaku during COVID-19.
+  summary_ja: >
+    オフィス・車内・鉄道・公共空間における気流と飛沫・エアロゾルの連成シミュレーションにより、換気・レイアウトと感染リスクの関係を評価。
+    COVID-19 対応で富岳上で開発・公開された。
+  archetypes: [aerosol_dispersion, cfd_thermal_flow, les_turbulence]
+  demonstrated_scale: "Whole-room / whole-vehicle scenes on Fugaku (details: PI to confirm)"
+  trl: 7
+  constraints: "Validation depends on measured ventilation conditions; health-risk claims need domain review."
+  evidence: [{type: highlight, ref: "R-CCS FY2021 research highlight on COVID-19 droplet and aerosol dispersion modelling with Fugaku", verified: true}]
+  needs_pi_input: "Current status of solver availability and recent industry uses."

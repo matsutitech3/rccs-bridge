@@ -1,0 +1,30 @@
+# Which companies the discovery engine tracks (applied to the registry loaded from JPX + EDINET).
+# Registry = every TSE-listed domestic company (JPX list) enriched from the EDINET code list. Tracking = the subset we actively mine.
+track:
+  markets: ["プライム"]            # substring match on JPX 市場・商品区分; [] = any listed market
+  industries33:                    # JPX 33-sector names; [] = any. Defaults: sectors where simulation/HPC/AI R&D is material
+    - 輸送用機器
+    - 電気機器
+    - 機械
+    - 化学
+    - 医薬品
+    - 精密機器
+    - 鉄鋼
+    - 非鉄金属
+    - 金属製品
+    - ガラス・土石製品
+    - ゴム製品
+    - 石油・石炭製品
+    - 電気・ガス業
+    - 建設業
+    - 情報・通信業
+    - 食料品
+    - 繊維製品
+    - 保険業
+    - 陸運業
+    - 空運業
+    - 海運業
+  size_classes: []                 # e.g. ["TOPIX Core30", "TOPIX Large70", "TOPIX Mid400"]; [] = any
+  max_companies: 400               # cap, filled by size class first (Core30 > Large70 > Mid400 > Small 1 > Small 2), then securities code
+  include: []                      # always track these securities codes, e.g. ["7203", "7267"]
+  exclude: []

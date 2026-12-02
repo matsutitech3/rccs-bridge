@@ -1,0 +1,35 @@
+team:
+  id: sano-prt
+  name_en: Processor Research Team
+  name_ja: プロセッサ研究チーム
+  pi: Kentaro Sano
+  division: Science of Computing
+  url: https://www.r-ccs.riken.jp/en/research/labs/prt/
+capabilities:
+- id: sano-fpga-cluster
+  title: ESSPER - FPGA cluster tightly coupled with Fugaku for reconfigurable HPC
+  title_ja: ESSPER：富岳と連携するFPGAクラスタによる再構成可能HPC
+  summary: >
+    Research FPGA cluster (ESSPER/ESSPER2) with elastic, scalable circuit-switched networking and high-level-synthesis
+    tool flows, used for low-latency and stream-computing applications including quantum error-correction decoding.
+  summary_ja: >
+    柔軟でスケーラブルな回路交換網と高位合成ツールフローを備えた研究用FPGAクラスタ（ESSPER/ESSPER2）。
+    量子誤り訂正デコードなど低遅延・ストリーム処理アプリケーションに利用。
+  archetypes: [fpga_acceleration, quantum_error_correction, system_codesign, energy_efficiency]
+  demonstrated_scale: "Multi-FPGA cluster connected to Fugaku (HPC Asia 2023; ESSPER2 reported)"
+  trl: 5
+  constraints: "FPGA development effort; the cluster is a research platform, not a production service."
+  evidence: [{type: paper, ref: "Sano et al., ESSPER, HPC Asia 2023, DOI 10.1145/3578178.3579341", verified: true}]
+- id: sano-cgra
+  title: Coarse-grained reconfigurable arrays (CGRA) for HPC and AI
+  title_ja: HPC/AI向け粗粒度再構成可能アレイ（CGRA）
+  summary: >
+    Dataflow-model CGRA architectures and compilers for HPC and AI, including weight-stationary GEMM on elastic CGRAs,
+    as a candidate for energy-efficient accelerators.
+  summary_ja: >
+    データフローモデルに基づくHPC/AI向けCGRAアーキテクチャとコンパイラ（弾性CGRA上のweight-stationary GEMMなど）。省電力アクセラレータ候補。
+  archetypes: [fpga_acceleration, system_codesign, ai_inference_serving, energy_efficiency]
+  demonstrated_scale: "Architecture studies and prototypes (details: PI to confirm)"
+  trl: 3
+  constraints: "Pre-commercial architecture research."
+  evidence: [{type: paper, ref: "Ambalathankandy et al., Towards Unified Acceleration: Weight-Stationary GEMM on HPC-oriented Elastic CGRAs, SCA/HPCA'26, DOI 10.1145/3773656.3773663", verified: true}]

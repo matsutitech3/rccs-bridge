@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "rccs-bridge": {
+      "command": "docker",
+      "args": ["compose", "-p", "rccs-bridge", "exec", "-T", "api", "python", "-m", "bridge.mcp_stdio"]
+    }
+  }
+}

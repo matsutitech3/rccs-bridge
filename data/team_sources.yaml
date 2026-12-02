@@ -1,0 +1,14 @@
+# Where to look for each team's up-to-date research. Page URLs are from the R-CCS labs index
+# (https://www.r-ccs.riken.jp/en/research/labs/). Identifier fields are filled/verified by the team or the operator:
+#   openalex_author / orcid / dblp_pid / scholar_user (Google Scholar profile id) / aliases (name spellings used on papers)
+# An identifier with verified: false is used with lower attribution confidence until someone confirms it in the UI/CLI.
+teams:
+  tsubokura-cpus: {pages: ["https://www.r-ccs.riken.jp/en/research/labs/cpusrt/index.html"], aliases: ["Makoto Tsubokura", "坪倉 誠"]}
+  wahib-hpais:    {pages: ["https://www.r-ccs.riken.jp/en/research/labs/hpaisrt/index.html"], aliases: ["Mohamed Wahib"]}
+  imamura-lpnct:  {pages: ["https://www.r-ccs.riken.jp/en/research/labs/lpnctrt/index.html"], aliases: ["Toshiyuki Imamura", "今村 俊幸"]}
+  miyoshi-da:     {pages: ["https://www.r-ccs.riken.jp/en/research/labs/dart/index.html"], aliases: ["Takemasa Miyoshi", "三好 建正"]}
+  tomita-ccs:     {pages: ["https://www.r-ccs.riken.jp/en/research/labs/ccsrt/index.html"], aliases: ["Hirofumi Tomita", "富田 浩文"]}
+  sugita-cb:      {pages: ["https://www.r-ccs.riken.jp/en/research/labs/cbrt/index.html"], aliases: ["Yuji Sugita", "杉田 有治"]}
+  sano-prt:       {pages: ["https://www.r-ccs.riken.jp/en/research/labs/prt/index.html"], aliases: ["Kentaro Sano", "佐野 健太郎"]}
+  domke-sprt:     {pages: ["https://www.r-ccs.riken.jp/en/research/labs/sprt/index.html"], aliases: ["Jens Domke"]}
+labs_index: "https://www.r-ccs.riken.jp/en/research/labs/"
