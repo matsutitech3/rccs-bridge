@@ -11,11 +11,11 @@ const _linkIds=['navigator','achievements','highlights','hpci','press','photos']
 async function resultLinks(ids=_linkIds){const g=await globalLinks();return g.filter(l=>ids.includes(l.id)).map(l=>extA(l.label,l.url,l.hint))}
 
 /* ---- the AI match button on a pair row, plus company-wide actions ---- */
-function pairActions(p,reload){
+function pairActions(p,upd,reload){
  const busy=async(b,txt,fn)=>{const old=b.textContent;b.disabled=true;b.textContent=txt;try{await fn()}catch(e){fail(e)}b.disabled=false;b.textContent=old};
  const ai=h('button',{class:'pri',title:'Run the full match for this one pair right now with the configured AI model (ignores the 14-day skip and the hourly budget)',onclick:()=>busy(ai,'AI matching… (up to a minute)',async()=>{
-  const r=await api('/api/matchmaking/pair/ai',{body:{company_id:p.company_id,team_id:p.team_id,use_llm:true}});toast('AI match done ('+r.mode+'): quadrant '+r.quadrant+', priority '+Number(r.priority).toFixed(2)+(r.team_rank?', team rank #'+r.team_rank:''));reload()})},'AI match now');
- const light=h('button',{class:'sec',title:'Re-score all pairs of this company without AI (instant)',onclick:()=>busy(light,'Scoring…',async()=>{await api('/api/matchmaking/for',{body:{company_id:p.company_id,stage:'light'}});toast('Re-scored this company');reload()})},'Re-score company');
+  const r=await api('/api/matchmaking/pair/ai',{body:{company_id:p.company_id,team_id:p.team_id,use_llm:true}});toast('AI match done ('+r.mode+'): quadrant '+r.quadrant+', priority '+Number(r.priority).toFixed(2)+(r.team_rank?', team rank #'+r.team_rank:''));await upd()})},'AI match now');
+ const light=h('button',{class:'sec',title:'Re-score all pairs of this company without AI (instant)',onclick:()=>busy(light,'Scoring…',async()=>{await api('/api/matchmaking/for',{body:{company_id:p.company_id,stage:'light'}});toast('Re-scored this company');await upd()})},'Re-score company');
  const all=h('button',{class:'sec',title:'AI match the best 5 pairs of this company in the background',onclick:()=>busy(all,'Starting…',async()=>{await api('/api/matchmaking/for',{body:{company_id:p.company_id,stage:'deep',limit:5}});toast('AI matching this company\'s best pairs in the background; the list refreshes in a minute');setTimeout(reload,60000)})},'AI match company\'s top 5');
  return [p.deep_match_id?h('a',{class:'btn sec',href:'#'+new URLSearchParams({tab:'match',mid:p.deep_match_id}),title:'Open the stored full match: ranking, composition, proposal'},'Open full match'):null,ai,light,all]}
 

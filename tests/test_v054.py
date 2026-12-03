@@ -163,3 +163,11 @@ def test_gallery_images_keep_photographs_only():
             '<img src="/en/assets/img/common/icon.svg"><img src="/en/assets/uploads/sites/2/2020/12/fugaku-photo1.jpg"><img src="/en/assets/uploads/sites/2/2021/01/ibm_kobe.jpg" alt="Kobe"><img src="/en/outreach/thumb_rikyu-photo1-en.png" alt="RIKYU">')
     got = media.gallery_images(html, "https://www.r-ccs.riken.jp/en/outreach/photos/")
     assert [u.rsplit("/", 1)[1] for u, _ in got] == ["thumb_rikyu-photo1-en.png", "fugaku-photo1.jpg", "ibm_kobe.jpg"] and got[1][1] == "Fugaku"
+
+
+def test_ui_keeps_tab_and_dark_mode_chips_use_theme_colours():
+    from pathlib import Path
+    st = Path(__file__).resolve().parent.parent / "bridge" / "static"
+    core, css, d = (st / "core.js").read_text(encoding="utf-8"), (st / "app.css").read_text(encoding="utf-8"), (st / "views-d.js").read_text(encoding="utf-8")
+    assert "KEEP_TAB" in core and "LAST_TAB" in core and "card.replaceWith(pairRow" in d
+    assert "#f3f6ff" not in css and ".lkc.int{background:var(--acc2)}" in css and "button{color:var(--ink)}" in css

@@ -58,8 +58,9 @@ const trl=n=>h('span',{class:'trl',title:'TRL '+n},Array.from({length:9},(_,i)=>
 
 /* ---- master/detail scaffold ---- */
 function split(){const list=h('div',{class:'list'}),detail=h('div',{class:'detail'});return{el:h('div',{class:'split'},list,detail),list,detail}}
-function tabbed(defs,start){const body=h('div'),bar=h('div',{class:'tabs'});let cur=start||defs[0][0];
- const draw=async()=>{bar.replaceChildren(...defs.map(([k,l])=>h('button',{class:k===cur?'on':'',onclick:()=>{cur=k;draw()}},l)));body.replaceChildren(...skeleton(1));try{const d=defs.find(x=>x[0]===cur);body.replaceChildren(await d[2]())}catch(e){body.replaceChildren(h('div',{class:'err'},String(e)))}};
+let LAST_TAB=null,KEEP_TAB=null;  /* a re-render that sets KEEP_TAB=LAST_TAB reopens the same tab instead of the first one */
+function tabbed(defs,start){const body=h('div'),bar=h('div',{class:'tabs'});let cur=start||(KEEP_TAB&&defs.some(d=>d[0]===KEEP_TAB)?KEEP_TAB:defs[0][0]);KEEP_TAB=null;
+ const draw=async()=>{LAST_TAB=cur;bar.replaceChildren(...defs.map(([k,l])=>h('button',{class:k===cur?'on':'',onclick:()=>{cur=k;draw()}},l)));body.replaceChildren(...skeleton(1));try{const d=defs.find(x=>x[0]===cur);body.replaceChildren(await d[2]())}catch(e){body.replaceChildren(h('div',{class:'err'},String(e)))}};
  draw();return h('div',{},bar,body)}
 
 /* ---- routing: #tab=companies&id=JP-7203 ---- */

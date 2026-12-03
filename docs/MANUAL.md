@@ -1,4 +1,4 @@
-# R-CCS Bridge — Operating manual (v0.5.6, 2026-12-03)
+# R-CCS Bridge — Operating manual (v0.5.7, 2026-12-03)
 
 R-CCS Bridge matches R-CCS research assets (capability cards of each team) with industry needs and scores proposals. It runs on this PC in Docker and is used in the browser at **http://127.0.0.1:8080**. Nothing is ever sent to a company or a person; every external-facing output ends at a human decision.
 
@@ -190,6 +190,10 @@ Match → choose a need (or write one) → **Run match**. You get the detected p
 | Companies tab is empty | Status → *Download & load JPX + EDINET lists*. |
 
 ## 10. What changed
+
+### v0.5.7
+- **Fix**: AI match / star / seen / dismiss on a pair row inside a company or team page no longer jumps back to the first tab: only that row is refreshed in place (the page, tab and scroll stay).
+- **Fix**: buttons and link chips were unreadable in dark mode (light chip background with light text, white text on the light-blue primary button); all buttons now take the theme's text colour.
 
 ### v0.5.6
 - Photo gallery: the gallery's own small thumbnails (RIKYU, ROQUO, …) are preferred, so pictures fit the 700 kB limit; up to 16 photographs.

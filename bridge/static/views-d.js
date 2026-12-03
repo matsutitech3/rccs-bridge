@@ -33,15 +33,17 @@ function headerSearch(){const i=h('input',{class:'q',placeholder:'Search everyth
 
 /* ---- matchmaking ---- */
 function pairRow(p,reload,showTeam=true){const d=p.deep;
- return h('div',{class:'card',style:'margin:6px 0;padding:10px'},h('div',{class:'row between'},h('div',{class:'row',style:'gap:8px;flex-wrap:nowrap'},h('div',{class:'avpair'},avatar(p.company,p.company_id,'company'),avatar(p.team||p.team_id,p.team_id,'team')),h('div',{},
+ /* after an action only this row is refreshed in place: the page, its tab and the scroll position stay where they are */
+ const upd=async()=>{try{const L=await api('/api/matchmaking/pairs?company='+encodeURIComponent(p.company_id)+'&k=200');const f=L.find(x=>x.team_id===p.team_id);if(f){card.replaceWith(pairRow(f,reload,showTeam));return}}catch(e){}reload()};
+ const card=h('div',{class:'card pairrow',style:'margin:6px 0;padding:10px'},h('div',{class:'row between'},h('div',{class:'row',style:'gap:8px;flex-wrap:nowrap'},h('div',{class:'avpair'},avatar(p.company,p.company_id,'company'),avatar(p.team||p.team_id,p.team_id,'team')),h('div',{},
    h('a',{href:'#tab=companies&id='+encodeURIComponent(p.company_id),style:'font-weight:600'},p.company),' ↔ ',h('a',{href:'#tab=teams&id='+p.team_id,style:'font-weight:600'},p.team||p.team_id),
    p.promising?' ':null,p.promising?tag('promising','ok'):null,' ',tag(p.review,REVIEW_COL[p.review]||''))),h('div',{style:'text-align:right'},h('b',{},(p.light_score*100).toFixed(0)),h('span',{class:'small mute'},' / 100 light'))),
   h('div',{class:'meta'},(p.shared||[]).slice(0,5).map(a=>archChip(a)),tag('coverage '+Math.round((p.coverage||0)*100)+'%'),tag('text '+Math.round((p.text_sim||0)*100)+'%'),tag(p.n_signals+' signals')),
   h('div',{class:'small',style:'margin-top:4px'},stamp('light match',p.light_at),' · ',
    d&&!d.error?h('span',{},tag('AI deep-dive'+(d.mode?' ('+d.mode+')':''),'acc'),' quadrant ',h('b',{},d.quadrant||'?'),' · priority ',(d.priority??0).toFixed?d.priority.toFixed(2):d.priority,d.team_rank?' · team rank #'+d.team_rank:'',d.topic?' · '+d.topic:'',' · ',stamp('deep',p.deep_at)):
    d&&d.error?h('span',{class:'err'},'deep-dive failed ('+d.error.slice(0,80)+') · ',stamp('tried',p.deep_at)):p.promising?h('span',{class:'mute'},'deep-dive queued'):h('span',{class:'mute'},'below threshold: no deep-dive')),
-  h('div',{class:'row',style:'margin-top:6px;gap:6px'},['starred','seen','dismissed'].map(r=>h('button',{class:p.review===r?'pri':'sec',onclick:async()=>{try{await api('/api/matchmaking/review',{body:{company_id:p.company_id,team_id:p.team_id,review:p.review===r?'new':r}});reload()}catch(e){fail(e)}}},r==='starred'?'★ star':r)),pairActions(p,reload)),
-  pairLinks(p))}
+  h('div',{class:'row',style:'margin-top:6px;gap:6px'},['starred','seen','dismissed'].map(r=>h('button',{class:p.review===r?'pri':'sec',onclick:async()=>{try{await api('/api/matchmaking/review',{body:{company_id:p.company_id,team_id:p.team_id,review:p.review===r?'new':r}});upd()}catch(e){fail(e)}}},r==='starred'?'★ star':r)),pairActions(p,upd,reload)),
+  pairLinks(p));return card}
 
 VIEWS.matchmaking=async m=>{const st=await api('/api/matchmaking');const only=h('select',{},h('option',{value:'1'},'promising only'),h('option',{value:''},'all pairs')),rv=h('select',{},h('option',{value:''},'any review state'),['new','seen','starred','dismissed'].map(x=>h('option',{value:x},x))),
   q=h('input',{class:'q',placeholder:'Filter by team or company id…',value:HP.get('q')||''}),box=h('div');let tm=null;
