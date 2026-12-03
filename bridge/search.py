@@ -11,9 +11,9 @@ import unicodedata
 
 from . import db
 
-KINDS = ("team", "capability", "paper", "company", "need", "news")
+KINDS = ("team", "capability", "paper", "company", "need", "news", "press")
 KIND_LABEL = {"team": "Research teams / units", "capability": "Capability cards", "paper": "Research items", "company": "Companies",
-              "need": "Company needs & signals", "news": "News"}
+              "need": "Company needs & signals", "news": "News", "press": "R-CCS news & press"}
 _WORD = re.compile(r"[a-z0-9]+")
 _CJK_RUN = re.compile(r"[぀-ヿ㐀-䶿一-鿿ｦ-ﾟー]+")
 _SPLIT = re.compile(r"([぀-ヿ㐀-䶿一-鿿ｦ-ﾟー]+)")
@@ -124,7 +124,13 @@ def _docs_news(con):
                "url": n["url"], "stamp": n["fetched_at"], "extra": {"published": n["published"]}}
 
 
-DOCS = {"team": _docs_team, "capability": _docs_capability, "paper": _docs_paper, "company": _docs_company, "need": _docs_need, "news": _docs_news}
+def _docs_press(con):
+    for n in con.execute("SELECT id,url,date,title,summary,body,fetched_at,found_at FROM rccs_news"):
+        yield {"ref": n["id"], "title": n["title"] or "", "title_ja": "", "body": " ".join(x for x in [n["summary"], n["body"], n["date"]] if x),
+               "url": n["url"], "stamp": n["fetched_at"] or n["found_at"], "extra": {"published": n["date"]}}
+
+
+DOCS = {"team": _docs_team, "capability": _docs_capability, "paper": _docs_paper, "company": _docs_company, "need": _docs_need, "news": _docs_news, "press": _docs_press}
 SIG = {
     "team": "SELECT (SELECT COUNT(*) FROM teams)||'|'||COALESCE((SELECT MAX(last_checked) FROM team_checks),0)||'|'||(SELECT COUNT(*) FROM capabilities)"
             "||'|'||COALESCE((SELECT MAX(updated_at) FROM capabilities),0)||'|'||COALESCE((SELECT MAX(id) FROM team_profiles),0)||'|'||(SELECT COUNT(*) FROM evidence WHERE kind='team_page')",
@@ -134,6 +140,7 @@ SIG = {
                "||'|'||(SELECT COUNT(*) FROM company_facts)",
     "need": "SELECT COUNT(*)||'|'||COALESCE(MAX(id),0) FROM needs",
     "news": "SELECT COUNT(*)||'|'||COALESCE(MAX(id),0) FROM company_news",
+    "press": "SELECT COUNT(*)||'|'||COALESCE(MAX(fetched_at),0) FROM rccs_news",
 }
 
 

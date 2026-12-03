@@ -9,13 +9,14 @@ function hitTarget(it){const x=it.extra||{};
  if(it.kind==='team')return ['teams',{id:it.ref}];
  if(it.kind==='capability'||it.kind==='paper')return x.team_id?['teams',{id:x.team_id}]:['caps',{}];
  if(it.kind==='company')return ['companies',{id:it.ref}];
+ if(it.kind==='press')return ['newsroom',{q:it.title.slice(0,40)}];
  if(it.kind==='need')return ['needs',{}];
  return ['companies',{}]}
 function hitSnippet(parts){return h('div',{class:'small',style:'margin:3px 0'},(parts||[]).map(([t,hit])=>hit?h('mark',{},t):t))}
-const KIND_TAG={team:'Team / unit',capability:'Card',paper:'Paper',company:'Company',need:'Need',news:'News'};
+const KIND_TAG={team:'Team / unit',capability:'Card',paper:'Paper',company:'Company',need:'Need',news:'News',press:'R-CCS news'};
 
 VIEWS.search=async m=>{const q=h('input',{class:'q',style:'width:100%;font-size:16px;padding:9px',placeholder:'Search teams, units, cards, papers, companies, needs, news…  (English or 日本語)',value:HP.get('q')||''});
- const kinds=['team','capability','paper','company','need','news'],sel=new Set(HP.get('kinds')?HP.get('kinds').split(','):[]);
+ const kinds=['team','capability','paper','company','need','news','press'],sel=new Set(HP.get('kinds')?HP.get('kinds').split(','):[]);
  const bar=h('div',{class:'row',style:'gap:6px;margin:8px 0'},kinds.map(k=>{const b=h('button',{class:sel.has(k)?'pri':'sec',onclick:()=>{sel.has(k)?sel.delete(k):sel.add(k);b.className=sel.has(k)?'pri':'sec';run()}},KIND_TAG[k]);return b}),h('span',{class:'small mute'},'(none selected = everything)'));
  const out=h('div'),info=h('div',{class:'small mute'});
  async function run(){const t=q.value.trim();history.replaceState(null,'','#'+new URLSearchParams({tab:'search',q:t,...(sel.size?{kinds:[...sel].join(',')}:{})}));
@@ -39,11 +40,11 @@ function pairRow(p,reload,showTeam=true){const d=p.deep;
   h('div',{class:'small',style:'margin-top:4px'},stamp('light match',p.light_at),' · ',
    d&&!d.error?h('span',{},tag('AI deep-dive'+(d.mode?' ('+d.mode+')':''),'acc'),' quadrant ',h('b',{},d.quadrant||'?'),' · priority ',(d.priority??0).toFixed?d.priority.toFixed(2):d.priority,d.team_rank?' · team rank #'+d.team_rank:'',d.topic?' · '+d.topic:'',' · ',stamp('deep',p.deep_at)):
    d&&d.error?h('span',{class:'err'},'deep-dive failed ('+d.error.slice(0,80)+') · ',stamp('tried',p.deep_at)):p.promising?h('span',{class:'mute'},'deep-dive queued'):h('span',{class:'mute'},'below threshold: no deep-dive')),
-  h('div',{class:'row',style:'margin-top:6px;gap:6px'},['starred','seen','dismissed'].map(r=>h('button',{class:p.review===r?'pri':'sec',onclick:async()=>{try{await api('/api/matchmaking/review',{body:{company_id:p.company_id,team_id:p.team_id,review:p.review===r?'new':r}});reload()}catch(e){fail(e)}}},r==='starred'?'★ star':r)),
-  ))}
+  h('div',{class:'row',style:'margin-top:6px;gap:6px'},['starred','seen','dismissed'].map(r=>h('button',{class:p.review===r?'pri':'sec',onclick:async()=>{try{await api('/api/matchmaking/review',{body:{company_id:p.company_id,team_id:p.team_id,review:p.review===r?'new':r}});reload()}catch(e){fail(e)}}},r==='starred'?'★ star':r)),pairActions(p,reload)),
+  pairLinks(p))}
 
 VIEWS.matchmaking=async m=>{const st=await api('/api/matchmaking');const only=h('select',{},h('option',{value:'1'},'promising only'),h('option',{value:''},'all pairs')),rv=h('select',{},h('option',{value:''},'any review state'),['new','seen','starred','dismissed'].map(x=>h('option',{value:x},x))),
-  q=h('input',{class:'q',placeholder:'Filter by team or company id…'}),box=h('div');let tm=null;
+  q=h('input',{class:'q',placeholder:'Filter by team or company id…',value:HP.get('q')||''}),box=h('div');let tm=null;
  const run=async stage=>{try{await api('/api/matchmaking/run',{body:{stage}});toast('Started '+stage+' matchmaking in the background');setTimeout(()=>render(),4000)}catch(e){fail(e)}};
  async function load(){box.replaceChildren(...skeleton(3));const p=new URLSearchParams({k:150});if(only.value)p.set('promising','true');if(rv.value)p.set('review',rv.value);
   const tq=q.value.trim();if(tq){if(/^[A-Z]{2}-/.test(tq))p.set('company',tq);else p.set('team',tq)}

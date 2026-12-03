@@ -56,6 +56,11 @@ def _media():
     return media.run_cycle()
 
 
+def _news():
+    from . import newsroom
+    return newsroom.run_cycle()
+
+
 def _match_light():
     from . import matchmaker
     return matchmaker.light()
@@ -76,6 +81,7 @@ JOBS: dict[str, tuple[str, float, callable, bool]] = {
     "match_light": ("Matchmaking: lightweight pass over all pairs", 24.0, _match_light, True),
     "match_deep": ("Matchmaking: AI deep-dive on promising pairs", 0.25, _match_deep, True),
     "media":      ("Pictures: R-CCS banners, team portraits, company logos", 1.0, _media, True),
+    "news":       ("R-CCS news, press releases and Fugaku research highlights", 6.0, _news, True),
     "reindex":    ("Search index", 1.0, _reindex, True),
 }
 

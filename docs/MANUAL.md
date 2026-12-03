@@ -1,4 +1,4 @@
-# R-CCS Bridge — Operating manual (v0.5.3, 2026-12-03)
+# R-CCS Bridge — Operating manual (v0.5.4, 2026-12-03)
 
 R-CCS Bridge matches R-CCS research assets (capability cards of each team) with industry needs and scores proposals. It runs on this PC in Docker and is used in the browser at **http://127.0.0.1:8080**. Nothing is ever sent to a company or a person; every external-facing output ends at a human decision.
 
@@ -124,6 +124,7 @@ The worker runs these jobs by itself; **Status → Periodic updates** shows each
 |---|---|---|
 | teams | every 1 h | A few teams per slice: team page (first run reads all pages once), then arXiv, Semantic Scholar, Crossref, OpenAlex, DBLP. The stalest teams go first; pages are re-read every 7 days, other sources every 14 days. |
 | companies | every 6 h | Company links, profile, financial reference data and news for the least recently updated tracked companies. |
+| news | every 6 h | R-CCS news, press releases and Fugaku research highlights: reads the two public lists and up to 15 new entry pages per run (one page per 5 s), links entries to teams, caches each entry's own picture. |
 | discovery | every 6 h | Company need discovery (EDINET text, OpenAlex, web search). |
 | edinet | every 24 h | New EDINET filings (needs the key). |
 | universe | every 30 days | JPX and EDINET company lists. |
@@ -144,6 +145,14 @@ Every request to an outside service passes a shared gate: a minimum gap between 
 - The **Matchmaking** tab shows when the last light pass and deep-dive ran, the promising pairs, and each pair's own times. Star, mark *seen* or *dismiss* a pair: that is the human gate. The same pairs appear in each team's *Matchmaking* tab and each company's *Matching teams* tab.
 - Nothing here contacts a company or a PI. Scores, the threshold and the budget (Settings → Matchmaking) are placeholders until calibrated with replay evidence. Draft-only teams match on page text alone, so treat those pairs as weaker leads.
 - Matchmaking needs companies with **real** signals, which come from the EDINET key (Settings → Company sources) and the company discovery jobs. Until then the tab says no matches yet.
+
+### Shortcuts and on-demand matching (new in v0.5.4)
+- **AI match now** on every pair in the Matchmaking tab runs the full match for that one pair immediately with the AI model routed to the match tasks (heuristic if none is configured). It ignores the 14-day skip and the hourly budget because a person asked for it, but it is counted in "dives this hour". Takes up to a minute; the row refreshes with quadrant, priority, team rank and topic. **Open full match** shows the stored ranking, composition and proposal.
+- **Re-score company** re-runs the light pass for that company (instant, no AI). **AI match company's top 5** runs the full match on its best five pairs in the background. The same buttons (*AI match best pairs*, *Re-score*) sit under the header of every team and every company page.
+- Each pair row has links: team, company, the need it was matched on (opens the Match tab with it), the team's news, the R-CCS team page, the company site, the Fugaku results navigator and the principal's Scholar search. Team and company pages have a **Shortcuts** card with more (dblp, Kabutan, Yahoo! Finance JP, news search, mentions on the R-CCS site, and the latest R-CCS news about the team).
+- The **Quick actions** bar (Match and Matchmaking tabs) runs matching now and links to the Fugaku results navigator, major achievements, research highlights, the HPCI publications database, R-CCS press releases and the photo gallery.
+- **Fugaku results (AI)** is R-CCS's *Supercomputer Report Navigator*, the generative-AI (RAG) service for exploring research outcomes on Fugaku and other Japanese supercomputers. It documents no query parameters, so the link opens its front page and the team and principal name is copied to your clipboard to paste into it. Research without a press release is in the HPCI publications database.
+- **R-CCS news tab**: news, press releases and Fugaku research highlights collected from the public R-CCS lists, each linked to the teams, principals and members it names, with the entry's own picture where it has one. Filter by text, team or kind; *Update now* starts a collection run (Settings → Schedule: switch it off, entry pages per run, years of archive followed). The pictures belong to RIKEN, and R-CCS asks for permission before photos are used or reproduced: they are cached for display inside this tool only, so link to the entry rather than copying the picture. Search also covers these entries ("R-CCS news").
 
 ### Pictures
 The front page (**Match** tab) has a banner with the live R-CCS home-page pictures, a few figures, the best matches drawn as a network (teams with their principal's portrait on the left, companies with their logo on the right; line width is the score, blue lines have an AI deep-dive; click a node to open it) and a mosaic of the divisions with their principals. Portraits and logos also appear in the team and company lists and pages and on the matchmaking cards; the team page shows its research figure under *Overview*.
@@ -181,6 +190,11 @@ Match → choose a need (or write one) → **Run match**. You get the detected p
 | Companies tab is empty | Status → *Download & load JPX + EDINET lists*. |
 
 ## 10. What changed
+
+### v0.5.4
+- **AI match now** button per pair (forced, immediate, with the AI model), plus *Re-score company*, *AI match company's top 5*, and the same actions on team and company pages; API `POST /api/matchmaking/pair/ai` and `/api/matchmaking/for`.
+- **Shortcut links everywhere**: pair rows, team and company pages, Quick actions bar, links to the Fugaku results navigator (RAG), major achievements, research highlights, HPCI publications database, press releases, photo gallery.
+- **R-CCS news tab** and worker job *news* (every 6 h): news, press releases and Fugaku research highlights linked to teams; entry pictures cached; also searchable. New settings `NEWS_FETCH`, `NEWS_PER_CYCLE`, `NEWS_ARCHIVE_YEARS`.
 
 ### v0.5.3
 - **Deep-dive matcher far more frequent**: wakes every 15 minutes (selectable in Settings), up to 8 AI deep-dives per rolling hour (was 8 a day, every 3 h).

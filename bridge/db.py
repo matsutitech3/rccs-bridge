@@ -116,6 +116,13 @@ CREATE TABLE IF NOT EXISTS media(
   bytes INTEGER DEFAULT 0, status TEXT DEFAULT 'new', detail TEXT, found_at REAL, fetched_at REAL, PRIMARY KEY(owner_kind, owner_id, role)
 );
 CREATE TABLE IF NOT EXISTS media_checks(owner_kind TEXT NOT NULL, owner_id TEXT NOT NULL, checked_at REAL, status TEXT, detail TEXT, PRIMARY KEY(owner_kind, owner_id));
+CREATE TABLE IF NOT EXISTS rccs_news(
+  id TEXT PRIMARY KEY, url TEXT, date TEXT, title TEXT, categories TEXT DEFAULT '', summary TEXT DEFAULT '', body TEXT DEFAULT '', image_url TEXT DEFAULT '',
+  source TEXT, status TEXT DEFAULT 'new', detail TEXT DEFAULT '', found_at REAL, fetched_at REAL
+);
+CREATE TABLE IF NOT EXISTS rccs_news_teams(news_id TEXT NOT NULL, team_id TEXT NOT NULL, why TEXT, PRIMARY KEY(news_id, team_id));
+CREATE INDEX IF NOT EXISTS idx_rccs_news_date ON rccs_news(date);
+CREATE INDEX IF NOT EXISTS idx_rccs_news_team ON rccs_news_teams(team_id);
 CREATE VIRTUAL TABLE IF NOT EXISTS search_idx USING fts5(
   kind UNINDEXED, ref UNINDEXED, title UNINDEXED, body UNINDEXED, url UNINDEXED, stamp UNINDEXED, tok, tokenize='unicode61'
 );

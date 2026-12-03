@@ -140,3 +140,6 @@ The company card has a Profile tab fed by `bridge/collectors/companyintel.py` (g
 * Commands: `rccs match`, `rccs schedule`. Everything is described in `docs/MANUAL.md`.
 
 * **Pictures** (`bridge/media.py`, hourly `media` job): team principal portraits and figures, company logos, R-CCS banners; fetched under the rate policy, cached in the `media` table, served at `/api/media/...`.
+
+## v0.5.4: shortcuts and the R-CCS newsroom
+Every pair has an **AI match now** button (full match for that pair immediately), team/company pages have re-score and AI-match buttons, and links to the Fugaku results navigator, research highlights, HPCI publications and R-CCS news are everywhere. The **R-CCS news** tab collects R-CCS news, press releases and Fugaku research highlights and links them to teams. See docs/MANUAL.md.

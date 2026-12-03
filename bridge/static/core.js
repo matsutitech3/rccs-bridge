@@ -17,7 +17,7 @@ const gradeBadge=g=>h('span',{class:'g g'+(g||'-'),title:{A:'A: direct company i
 const bar=v=>h('span',{class:'bar'},h('i',{style:'width:'+Math.max(0,Math.min(100,v))+'%'}));
 const hue=s=>{let x=0;for(const c of String(s||'?'))x=(x*31+c.codePointAt(0))%360;return x};
 /* pictures (R-CCS banners, team portraits, company logos) are cached by the worker; MEDIA says which exist, everything else falls back to the initial */
-let MEDIA={team:{},company:{},site:{}};async function loadMedia(){try{MEDIA=await api('/api/media/index')}catch(e){}}
+let MEDIA={team:{},company:{},site:{},news:{}};async function loadMedia(){try{MEDIA=await api('/api/media/index')}catch(e){}}
 const mediaRole=kind=>kind==='team'?'portrait':'logo';
 const mediaUrl=(kind,id,role)=>{const m=MEDIA[kind]&&MEDIA[kind][id]&&MEDIA[kind][id][role];return m?`/api/media/${kind}/${encodeURIComponent(id)}/${role}?v=${m.v}`:null};
 const initialOf=name=>[...String(name||'?').replace(/^[\s株式会社()（）]+/,'')][0]||'?';
@@ -63,7 +63,7 @@ function tabbed(defs,start){const body=h('div'),bar=h('div',{class:'tabs'});let 
  draw();return h('div',{},bar,body)}
 
 /* ---- routing: #tab=companies&id=JP-7203 ---- */
-const TABS={match:'Match',prospects:'Prospects',search:'Search',matchmaking:'Matchmaking',companies:'Companies',teams:'Research teams',caps:'Capabilities',needs:'Needs',ai:'AI models',settings:'Settings',admin:'Status',manual:'Manual'};
+const TABS={match:'Match',prospects:'Prospects',search:'Search',newsroom:'R-CCS news',matchmaking:'Matchmaking',companies:'Companies',teams:'Research teams',caps:'Capabilities',needs:'Needs',ai:'AI models',settings:'Settings',admin:'Status',manual:'Manual'};
 const VIEWS={};let cur='match',health={},HP=new URLSearchParams();
 function parseHash(){HP=new URLSearchParams(location.hash.slice(1));cur=TABS[HP.get('tab')]?HP.get('tab'):'match'}
 function go(tab,params={}){const p=new URLSearchParams({tab,...params}).toString();if(location.hash.slice(1)===p){parseHash();render()}else location.hash=p}  /* same address = refresh the view (no hashchange fires) */

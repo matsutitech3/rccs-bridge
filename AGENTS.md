@@ -39,3 +39,9 @@ Weights and thresholds in `matcher.py`/`config.py` are placeholders: change them
 ## v0.5.3 additions
 * `bridge/media.py` (+ `data/media_seed.yaml`, tables `media`, `media_checks`, job `media`): pictures are never hot-linked; addresses come from pages the collectors already read, images are downloaded once with `public_http_url` + `robots_ok` + size cap + magic-byte sniffing, served at `/api/media/{kind}/{id}/{role}` with `sandbox` CSP. The UI falls back to initials. SVG with scripts is rejected.
 * `pair_scores.deep_fp` fingerprints: change detection must ignore timestamps; any new numeric threshold in matchmaking must be a `settings.FIELDS` entry.
+
+## v0.5.4 additions
+* `bridge/newsroom.py` (tables `rccs_news`, `rccs_news_teams`, job `news`, search kind `press`, media kind `news`): reads the public R-CCS news and Fugaku research-highlight lists through `safe_get` + `netpolicy.Client`, links entries to teams by name/principal/member, caches each entry's own picture. R-CCS photos may not be reused without RIKEN's permission: show them only inside the tool and always link to the source.
+* `bridge/links.py`: pure URL building for shortcut links (Fugaku results navigator, achievements, highlights, HPCI DB, Scholar, dblp...). Never fetched.
+* `matchmaker.deep_pair` / `run_for`: on-demand, human-triggered matching (ignores redundancy skip and hourly budget, but is recorded in `match_runs`). Still contacts nobody.
+* `bridge/static/views-f.js` wraps `showTeam`, `showCompany`, `VIEWS.match` and `VIEWS.matchmaking` to add the shortcut cards and the Quick actions bar.

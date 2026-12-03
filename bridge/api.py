@@ -606,6 +606,68 @@ def matchmaking_run(body: dict = Body(default={})):
     return jobs.start("matchmaking", matchmaker.run_cycle)
 
 
+@app.post("/api/matchmaking/pair/ai")
+def matchmaking_pair_ai(body: dict = Body(...)):
+    """The 'AI match' button: run the full (AI where available) match for ONE pair right now. Synchronous; ignores the redundancy skip and the hourly budget."""
+    try:
+        return matchmaker.deep_pair(body["company_id"], body["team_id"], use_llm=body.get("use_llm", True))
+    except KeyError as e:
+        raise HTTPException(404, str(e))
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+
+
+@app.post("/api/matchmaking/for")
+def matchmaking_for(body: dict = Body(...)):
+    """On-demand matchmaking for one company or one team. stage light (instant) | deep (background: AI match of its best pairs) | both."""
+    cid, tid, stage = body.get("company_id", ""), body.get("team_id", ""), body.get("stage", "light")
+    if not cid and not tid:
+        raise HTTPException(400, "give company_id or team_id")
+    if stage == "light":
+        try:
+            return matchmaker.run_for(cid, tid, "light")
+        except ValueError as e:
+            raise HTTPException(400, str(e))
+    return jobs.start(f"matchfor:{cid or tid}", matchmaker.run_for, cid, tid, stage, int(body.get("limit", 5)))
+
+
+@app.get("/api/links")
+def links_global():
+    from . import links
+    return links.GLOBAL
+
+
+@app.get("/api/links/team/{tid}")
+def links_team(tid: str):
+    from . import links
+    with db.db() as con:
+        r = con.execute("SELECT * FROM teams WHERE id=?", (tid,)).fetchone()
+    if not r:
+        raise HTTPException(404, "team not found")
+    return links.team_links(dict(r))
+
+
+@app.get("/api/links/company/{cid}")
+def links_company(cid: str):
+    from . import links
+    with db.db() as con:
+        r = con.execute("SELECT * FROM companies WHERE id=?", (cid,)).fetchone()
+    if not r:
+        raise HTTPException(404, "company not found")
+    return links.company_links(dict(r))
+
+
+@app.get("/api/newsroom")
+def newsroom_items(team: str = "", q: str = "", source: str = "", k: int = 60):
+    from . import newsroom
+    return {"items": newsroom.items(team, q, source, k), "status": newsroom.status()}
+
+
+@app.post("/api/newsroom/run")
+def newsroom_run():
+    return jobs.start("job:news", scheduler.run_job, "news")
+
+
 @app.post("/api/matchmaking/review")
 def matchmaking_review(body: dict = Body(...)):
     try:

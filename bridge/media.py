@@ -6,7 +6,7 @@ content sniffed so only real images are kept) and stores it in the `media` table
 falls back to the coloured initial. Team pages carry only the principal's portrait and one research figure (members are listed as text), so that is what
 is shown. Pictures belong to RIKEN and the companies: they are used inside this tool for orientation, not republished.
 
-Roles: team -> portrait, figure; company -> logo; site -> logo, hero1..heroN.
+Roles: team -> portrait, figure; company -> logo; site -> logo, hero1..heroN; news -> hero (the entry's own picture, found by newsroom.py).
 """
 import json
 import re
@@ -21,7 +21,7 @@ from . import config, db, netpolicy
 from .collectors import websearch
 
 MAX_BYTES = 700_000
-KINDS = ("team", "company", "site")
+KINDS = ("team", "company", "site", "news")
 RECHECK = {"ok": 60, "none": 30, "nosite": 7, "error": 3}  # days before a company/team is looked at again, by the outcome of the last look
 
 

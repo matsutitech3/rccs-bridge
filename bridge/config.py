@@ -80,6 +80,9 @@ MEDIA_FETCH = os.getenv("MEDIA_FETCH", "1").lower() in ("1", "true", "yes", "on"
 MEDIA_TEAMS_PER_CYCLE = int(os.getenv("MEDIA_TEAMS_PER_CYCLE", "10"))        # team pages read for portraits per hourly slice
 MEDIA_COMPANIES_PER_CYCLE = int(os.getenv("MEDIA_COMPANIES_PER_CYCLE", "6"))  # company home pages read for logos per hourly slice
 MEDIA_FETCH_PER_CYCLE = int(os.getenv("MEDIA_FETCH_PER_CYCLE", "20"))         # pictures downloaded per hourly slice
+NEWS_FETCH = os.getenv("NEWS_FETCH", "1").lower() in ("1", "true", "yes", "on")  # R-CCS news / press releases / Fugaku research highlights
+NEWS_PER_CYCLE = int(os.getenv("NEWS_PER_CYCLE", "15"))                       # entry pages read per slice (each spaced by the host policy)
+NEWS_ARCHIVE_YEARS = int(os.getenv("NEWS_ARCHIVE_YEARS", "2"))               # older year pages followed from the listings (0 = current year only)
 MATCH_DEEP_RETRY_HOURS = float(os.getenv("MATCH_DEEP_RETRY_HOURS", "6"))      # a failed deep-dive is retried after this long
 MATCH_DEEP_CHANGE_GAP_HOURS = float(os.getenv("MATCH_DEEP_CHANGE_GAP_HOURS", "6"))  # a pair is re-dug for a change at most this often
 MATCH_FP_SIGNALS = int(os.getenv("MATCH_FP_SIGNALS", "8"))                # a company change counts when it touches its N strongest signals

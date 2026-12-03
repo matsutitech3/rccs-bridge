@@ -183,13 +183,7 @@ def deep(limit: int | None = None, use_llm: bool | None = None) -> dict:
     for r in deep_candidates(n, stats) if n > 0 else []:
         try:
             res = matcher.run_match(need_id=r["best_need_id"], use_llm=use_llm)
-            rank = next((x["rank"] for x in res["ranking"] if x["team_id"] == r["team_id"]), None)
-            in_comp = any(m["team_id"] == r["team_id"] for m in res["composition"]["teams"])
-            detail = {"mode": res["mode"], "quadrant": res["quadrant"], "priority": res["priority"], "team_rank": rank, "in_composition": in_comp,
-                      "topic": (res.get("proposal") or {}).get("topic", ""), "warnings": res.get("warnings", [])[:3]}
-            with db.db() as con:
-                con.execute("UPDATE pair_scores SET deep_status='done', deep_match_id=?, deep_at=?, deep_score=?, deep_detail=?, deep_fp=? WHERE company_id=? AND team_id=?",
-                            (res["match_id"], db.now(), res["priority"], json.dumps(detail, ensure_ascii=False), r["_fp"], r["company_id"], r["team_id"]))
+            _store_deep(res, r, r["_fp"])
             done += 1
         except Exception as e:  # one failing pair never stops the cycle; it is retried after a day
             errors += 1
@@ -202,6 +196,72 @@ def deep(limit: int | None = None, use_llm: bool | None = None) -> dict:
         con.execute("INSERT INTO match_runs(kind,started,finished,status,n_pairs,n_promising,n_deep,detail) VALUES('deep',?,?,?,?,?,?,?)",
                     (t0, db.now(), "ok" if not errors else ("partial" if done else "failed"), done + errors, nprom, done, (f'redundant {stats.get("redundant", 0)}, changed {stats.get("changed", 0)}; ' + "; ".join(notes))[:900]))
     return {"deep_done": done, "errors": errors, "budget_left_hour": max(0, left - done - errors), "redundant": stats.get("redundant", 0), "notes": notes[:5]}
+
+
+def _store_deep(res: dict, r: dict, fp: str) -> dict:
+    rank = next((x["rank"] for x in res["ranking"] if x["team_id"] == r["team_id"]), None)
+    in_comp = any(m["team_id"] == r["team_id"] for m in res["composition"]["teams"])
+    detail = {"mode": res["mode"], "quadrant": res["quadrant"], "priority": res["priority"], "team_rank": rank, "in_composition": in_comp,
+              "topic": (res.get("proposal") or {}).get("topic", ""), "warnings": res.get("warnings", [])[:3]}
+    with db.db() as con:
+        con.execute("UPDATE pair_scores SET deep_status='done', deep_match_id=?, deep_at=?, deep_score=?, deep_detail=?, deep_fp=? WHERE company_id=? AND team_id=?",
+                    (res["match_id"], db.now(), res["priority"], json.dumps(detail, ensure_ascii=False), fp, r["company_id"], r["team_id"]))
+    return detail
+
+
+def deep_pair(company_id: str, team_id: str, use_llm: bool | None = True) -> dict:
+    """On-demand full match for ONE pair (the 'AI match' button). Always runs: it ignores the redundancy skip and is not held back by the hourly
+    budget (a person asked for it), but it is recorded in match_runs so it shows in the hourly count. Nothing is sent to anyone."""
+    t0 = db.now()
+    with db.db() as con:
+        r = con.execute("SELECT * FROM pair_scores WHERE company_id=? AND team_id=?", (company_id, team_id)).fetchone()
+        teams, comps = _team_models(con), _company_models(con)
+    if r is None:
+        raise KeyError(f"pair {company_id} / {team_id} not found")
+    r = dict(r)
+    cm = comps.get(company_id)
+    nid = r.get("best_need_id") or (_best_need(cm, teams.get(team_id, {}).get("arch", {})) if cm else None)
+    if nid is None:
+        raise ValueError("this company has no usable signal yet, so there is nothing to match; run enrichment or discovery for it first")
+    fp = _fp(teams.get(team_id, {}).get("fp"), (cm or {}).get("fp"))
+    try:
+        res = matcher.run_match(need_id=nid, use_llm=use_llm)
+        r["best_need_id"] = nid
+        detail = _store_deep(res, r, fp)
+        status, n_err = "ok", 0
+    except Exception as e:
+        with db.db() as con:
+            con.execute("UPDATE pair_scores SET deep_status='error', deep_at=?, deep_detail=? WHERE company_id=? AND team_id=?", (db.now(), str(e)[:300], company_id, team_id))
+            con.execute("INSERT INTO match_runs(kind,started,finished,status,n_pairs,n_deep,detail) VALUES('deep',?,?,'failed',1,0,?)", (t0, db.now(), f"manual {company_id}/{team_id}: {e}"[:300]))
+        raise
+    with db.db() as con:
+        con.execute("INSERT INTO match_runs(kind,started,finished,status,n_pairs,n_deep,detail) VALUES('deep',?,?,?,1,1,?)", (t0, db.now(), status, f"manual {company_id}/{team_id}"))
+    return {"company_id": company_id, "team_id": team_id, "match_id": res["match_id"], "mode": detail["mode"], "quadrant": detail["quadrant"],
+            "priority": detail["priority"], "team_rank": detail["team_rank"], "topic": detail["topic"], "seconds": round(db.now() - t0, 1)}
+
+
+def run_for(company_id: str = "", team_id: str = "", stage: str = "light", limit: int = 5) -> dict:
+    """On-demand matchmaking for one company or one team. stage 'light' re-scores its pairs (no AI, no network); 'deep' runs the full AI match on
+    its best `limit` promising pairs right now (manual: ignores the redundancy skip and the hourly budget)."""
+    if not company_id and not team_id:
+        raise ValueError("give a company_id or a team_id")
+    out: dict = {}
+    if stage in ("light", "both"):
+        out["light"] = light([company_id]) if company_id else light()  # a team's pairs live in each company's top list, so a team re-score is a light pass
+    if stage in ("deep", "both"):
+        with db.db() as con:
+            where, args = ("company_id=?", (company_id,)) if company_id else ("team_id=?", (team_id,))
+            if company_id and team_id:
+                where, args = "company_id=? AND team_id=?", (company_id, team_id)
+            rows = db.rows(con, f"SELECT company_id, team_id FROM pair_scores WHERE {where} AND (promising=1 OR best_need_id IS NOT NULL) ORDER BY light_score DESC LIMIT ?", args + (max(1, min(limit, 20)),))
+        done, errs = 0, []
+        for r in rows:
+            try:
+                deep_pair(r["company_id"], r["team_id"]); done += 1
+            except Exception as e:
+                errs.append(f'{r["company_id"]}/{r["team_id"]}: {e}'[:160])
+        out["deep"] = {"deep_done": done, "errors": errs, "pairs": len(rows)}
+    return out
 
 
 def _queue_stats() -> dict:
@@ -221,7 +281,7 @@ def run_cycle(light_first: bool = True) -> dict:
 # ------------------------------------------------------------------------------------------------------------ read side
 def _pairs_sql(where: str, args: tuple, limit: int, order: str = "p.light_score DESC") -> list[dict]:
     with db.db() as con:
-        rows = db.rows(con, f"""SELECT p.*, COALESCE(c.name_ja, c.name_en, p.company_id) AS company, c.sec_code, t.name_en AS team, t.pi, t.kind AS team_kind
+        rows = db.rows(con, f"""SELECT p.*, COALESCE(c.name_ja, c.name_en, p.company_id) AS company, c.sec_code, c.website, t.name_en AS team, t.pi, t.kind AS team_kind, t.url AS team_url
                                 FROM pair_scores p LEFT JOIN companies c ON c.id=p.company_id LEFT JOIN teams t ON t.id=p.team_id
                                 {where} ORDER BY {order} LIMIT ?""", args + (limit,))
     for r in rows:
