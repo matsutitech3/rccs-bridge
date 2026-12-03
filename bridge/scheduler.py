@@ -10,7 +10,7 @@ import time
 import traceback
 from datetime import date, timedelta
 
-from . import config, db, netpolicy
+from . import activity, config, db, netpolicy
 
 
 def _teams():
@@ -118,7 +118,9 @@ def run_job(name: str) -> dict:
         con.execute("INSERT INTO schedule(job,last_start,last_status) VALUES(?,?,'running') ON CONFLICT(job) DO UPDATE SET last_start=excluded.last_start, last_status='running'", (name, t0))
     print(f"[scheduler] {name}: start", flush=True)
     try:
-        res = JOBS[name][2]()
+        with activity.track(f"job:{name}", JOBS[name][0], kind="job"):
+            res = JOBS[name][2]()
+            activity.finish(res)
         status, detail = "ok", json.dumps(res, ensure_ascii=False, default=str)[:1500]
     except netpolicy.RateLimited as e:
         status, detail, res = "waiting", f"stopped early, will retry next time: {e}", {"waiting": str(e)}

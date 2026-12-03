@@ -376,9 +376,14 @@ def run_cycle(client: httpx.Client | None = None) -> dict:
             last = con.execute("SELECT checked_at, status FROM media_checks WHERE owner_kind='site' AND owner_id='rccs'").fetchone()
         if not last or db.now() - last["checked_at"] > (7 if last["status"] == "ok" else 1) * 86400:
             out.update(refresh_site(c))
+        from . import activity
+        activity.report("Refreshing the R-CCS photo gallery", pct=10, pct_to=30, expected_s=20)
         out.update(refresh_gallery(c))
+        activity.report("Looking for team portraits", pct=30, pct_to=55, expected_s=30)
         out.update(discover_teams(c, config.MEDIA_TEAMS_PER_CYCLE))
+        activity.report("Looking for company logos", pct=55, pct_to=80, expected_s=30)
         out.update(discover_companies(c, config.MEDIA_COMPANIES_PER_CYCLE))
+        activity.report("Downloading pictures", pct=80, pct_to=97, expected_s=30)
         out.update(fetch_pending(c, config.MEDIA_FETCH_PER_CYCLE))
     finally:
         if client is None:

@@ -42,6 +42,25 @@ def available(task: str | None = None) -> bool:
     return False
 
 
+def describe(task: str | None = None) -> dict:
+    """Which model really runs a task: the provider the user routed it to (AI models tab), else the .env model, else none (heuristic).
+    The header chip, the progress bars and the stored match all use this, so the screen never names a model that is not the one working."""
+    if task:
+        from . import aiproviders
+        p = aiproviders.routed(task)
+        if p:
+            return {"source": "routed", "provider": p["label"], "model": p.get("model") or "", "external": aiproviders.is_external(p["base_url"]),
+                    "name": f'{p["label"]} · {p.get("model") or "default model"}'}
+    if config.LLM_PROVIDER in ("openai", "anthropic") and available():
+        m = effective_model()
+        ext = config.LLM_PROVIDER == "anthropic"
+        if not ext:
+            from . import aiproviders
+            ext = aiproviders.is_external(base_url())
+        return {"source": ".env", "provider": config.LLM_PROVIDER, "model": m, "external": ext, "name": f"{'local model' if not ext else config.LLM_PROVIDER} · {m}"}
+    return {"source": "none", "provider": "", "model": "", "external": False, "name": "no AI model (heuristic)"}
+
+
 def _extra_body() -> dict:
     if not config.LLM_EXTRA_BODY.strip():
         return {}

@@ -16,7 +16,7 @@ import json
 import math
 import time
 
-from . import config, db, llm, matcher, store
+from . import activity, config, db, llm, matcher, store
 from .textutil import BM25
 
 GRADE_W = matcher.GRADE_W
@@ -87,7 +87,10 @@ def light(company_ids: list[str] | None = None, top: int | None = None) -> dict:
     bm = BM25([" ".join(teams[t]["text"]) for t in tids]) if tids else None
     n_pairs = n_prom = 0
     rows = []
-    for cid, cm in comps.items():
+    activity.report("Scoring every company against every team", done=0, total=len(comps), pct=0, pct_to=90)
+    for ci, (cid, cm) in enumerate(comps.items()):
+        if ci % 20 == 0:
+            activity.report(done=ci, total=len(comps), pct=90.0 * ci / max(1, len(comps)), pct_to=90.0 * (ci + 20) / max(1, len(comps)), message=f"{ci} / {len(comps)} companies", expected_s=1.5)
         total = sum(cm["arch"].values()) or 1.0
         ts = bm.normalized(cm["text"]) if bm else []
         scored = []
@@ -107,6 +110,7 @@ def light(company_ids: list[str] | None = None, top: int | None = None) -> dict:
                          _best_need(cm, teams[tid]["arch"]), promising))
             n_pairs += 1
             n_prom += promising
+    activity.report("Saving pair scores", pct=92, pct_to=99)
     with db.db() as con:
         for cid in comps:  # forget this company's old light pairs that fell out of its top list, but keep ones that already have a deep result
             con.execute("DELETE FROM pair_scores WHERE company_id=? AND deep_at IS NULL", (cid,))
@@ -180,9 +184,18 @@ def deep(limit: int | None = None, use_llm: bool | None = None) -> dict:
     stats: dict = {}
     done = errors = 0
     notes: list[str] = []
-    for r in deep_candidates(n, stats) if n > 0 else []:
+    cands = deep_candidates(n, stats) if n > 0 else []
+    exp = activity.expected("pair:deep", 22)
+    activity.report("AI deep-dive on promising pairs" if cands else "Nothing to dive into (all pairs redundant or budget used)", done=0, total=len(cands), pct=0 if cands else 100,
+                    pct_to=100.0 / max(1, len(cands)) if cands else 100, expected_s=exp, message=f"{len(cands)} pair(s) queued · {stats.get('redundant', 0)} skipped as redundant")
+    for i, r in enumerate(cands):
+        activity.report(f"Pair {i + 1} of {len(cands)}: {r['company_id']} × {r['team_id']}", done=i, total=len(cands), expected_s=exp,
+                        message=f"{done} done, {errors} failed")
+        tp = time.time()
         try:
-            res = matcher.run_match(need_id=r["best_need_id"], use_llm=use_llm)
+            with activity.slot(100.0 * i / len(cands), 100.0 * (i + 1) / len(cands), f"Pair {i + 1}/{len(cands)} {r['company_id']} × {r['team_id']}"):
+                res = matcher.run_match(need_id=r["best_need_id"], use_llm=use_llm)
+            activity.learn("pair:deep", time.time() - tp)
             _store_deep(res, r, r["_fp"])
             done += 1
         except Exception as e:  # one failing pair never stops the cycle; it is retried after a day
@@ -236,8 +249,10 @@ def deep_pair(company_id: str, team_id: str, use_llm: bool | None = True) -> dic
         raise
     with db.db() as con:
         con.execute("INSERT INTO match_runs(kind,started,finished,status,n_pairs,n_deep,detail) VALUES('deep',?,?,?,1,1,?)", (t0, db.now(), status, f"manual {company_id}/{team_id}"))
+    activity.learn("pair:deep", db.now() - t0)
     return {"company_id": company_id, "team_id": team_id, "match_id": res["match_id"], "mode": detail["mode"], "quadrant": detail["quadrant"],
-            "priority": detail["priority"], "team_rank": detail["team_rank"], "topic": detail["topic"], "seconds": round(db.now() - t0, 1)}
+            "priority": detail["priority"], "team_rank": detail["team_rank"], "topic": detail["topic"], "seconds": round(db.now() - t0, 1),
+            "llm_used": res.get("llm_used") or {}, "warnings": res.get("warnings", [])[:3]}
 
 
 def run_for(company_id: str = "", team_id: str = "", stage: str = "light", limit: int = 5) -> dict:
@@ -255,9 +270,13 @@ def run_for(company_id: str = "", team_id: str = "", stage: str = "light", limit
                 where, args = "company_id=? AND team_id=?", (company_id, team_id)
             rows = db.rows(con, f"SELECT company_id, team_id FROM pair_scores WHERE {where} AND (promising=1 OR best_need_id IS NOT NULL) ORDER BY light_score DESC LIMIT ?", args + (max(1, min(limit, 20)),))
         done, errs = 0, []
-        for r in rows:
+        exp = activity.expected("pair:deep", 22)
+        for i, r in enumerate(rows):
+            activity.report(f"Pair {i + 1} of {len(rows)}: {r['company_id']} × {r['team_id']}", done=i, total=len(rows), expected_s=exp, message=f"{done} done, {len(errs)} failed")
             try:
-                deep_pair(r["company_id"], r["team_id"]); done += 1
+                with activity.slot(100.0 * i / len(rows), 100.0 * (i + 1) / len(rows), f"Pair {i + 1}/{len(rows)} {r['company_id']} × {r['team_id']}"):
+                    deep_pair(r["company_id"], r["team_id"])
+                done += 1
             except Exception as e:
                 errs.append(f'{r["company_id"]}/{r["team_id"]}: {e}'[:160])
         out["deep"] = {"deep_done": done, "errors": errs, "pairs": len(rows)}

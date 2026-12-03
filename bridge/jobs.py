@@ -6,11 +6,13 @@ import threading
 import time
 import traceback
 
+from . import activity
+
 _jobs: dict[str, dict] = {}
 _lock = threading.Lock()
 
 
-def start(name: str, fn, *args, **kw) -> dict:
+def start(name: str, fn, *args, label: str = "", total: int | None = None, **kw) -> dict:
     with _lock:
         cur = _jobs.get(name)
         if cur and cur["state"] == "running":
@@ -18,9 +20,16 @@ def start(name: str, fn, *args, **kw) -> dict:
         job = {"name": name, "state": "running", "started": time.time(), "finished": None, "result": None, "error": None}
         _jobs[name] = job
 
+    aid = name  # the progress board (activity table) uses the job name as its id; scheduler jobs track themselves under "job:<name>"
+
     def run():
         try:
-            job["result"] = fn(*args, **kw)
+            if name.startswith("job:"):
+                job["result"] = fn(*args, **kw)
+            else:
+                with activity.track(aid, label or name, total=total):
+                    job["result"] = fn(*args, **kw)
+                    activity.finish(job["result"])
             job["state"] = "done"
         except Exception as e:
             traceback.print_exc()

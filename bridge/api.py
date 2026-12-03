@@ -1,5 +1,6 @@
 """FastAPI app: REST + single-page UI + MCP over HTTP (POST /mcp)."""
 import json
+import time
 from contextlib import asynccontextmanager
 from datetime import date, timedelta
 from pathlib import Path
@@ -8,7 +9,7 @@ from fastapi import Body, FastAPI, HTTPException
 from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse
 from fastapi.staticfiles import StaticFiles
 
-from . import (__version__, aiproviders, archetypes, config, db, discovery, jobs, llm, matcher, matchmaker, mcp_core, netpolicy, org, scheduler, search, settings, store,
+from . import (__version__, activity, aiproviders, archetypes, config, db, discovery, jobs, llm, matcher, matchmaker, mcp_core, netpolicy, org, scheduler, search, settings, store,
                teamintel, universe)
 
 STATIC = Path(__file__).parent / "static"
@@ -19,6 +20,11 @@ async def lifespan(app):
     db.init()
     store.seed()
     settings.apply()
+    try:
+        activity.reset_stale("api")
+        activity.prune()
+    except Exception:
+        pass
     yield
 
 
@@ -129,7 +135,9 @@ def health():
         n = {t: con.execute(f"SELECT COUNT(*) FROM {t}").fetchone()[0] for t in ("teams", "capabilities", "needs", "evidence", "matches")}
         approved = con.execute("SELECT COUNT(*) FROM capabilities WHERE status='approved'").fetchone()[0]
     return {"ok": True, "version": __version__, "counts": n, "approved_capabilities": approved,
-            "llm": {"provider": config.LLM_PROVIDER, "available": llm.available(), "model": llm.effective_model() or None, "base_url": llm.base_url() or None},
+            "llm": {"provider": config.LLM_PROVIDER, "available": llm.available(), "model": llm.effective_model() or None, "base_url": llm.base_url() or None,
+                    "env": llm.describe(None), "tasks": {t: llm.describe(t) for t in aiproviders.TASKS}, "match": llm.describe("match_plan"),
+                    "any_available": any(llm.available(t) for t in aiproviders.TASKS)},
             "edinet_key_set": bool(config.EDINET_API_KEY), "openalex_key_set": bool(config.OPENALEX_API_KEY),
             "ai_providers": len([p for p in aiproviders.list_public() if p["enabled"]])}
 
@@ -608,13 +616,39 @@ def matchmaking_run(body: dict = Body(default={})):
 
 @app.post("/api/matchmaking/pair/ai")
 def matchmaking_pair_ai(body: dict = Body(...)):
-    """The 'AI match' button: run the full (AI where available) match for ONE pair right now. Synchronous; ignores the redundancy skip and the hourly budget."""
-    try:
-        return matchmaker.deep_pair(body["company_id"], body["team_id"], use_llm=body.get("use_llm", True))
-    except KeyError as e:
-        raise HTTPException(404, str(e))
-    except ValueError as e:
-        raise HTTPException(400, str(e))
+    """The 'AI match' button: run the full (AI where available) match for ONE pair right now; ignores the redundancy skip and the hourly budget.
+    Default: starts a tracked background job and returns at once with its id (poll /api/activity/{id} for the live progress bar). `sync: true` waits."""
+    cid, tid = body.get("company_id", ""), body.get("team_id", "")
+    use_llm = body.get("use_llm", True)
+    if body.get("sync"):
+        try:
+            return matchmaker.deep_pair(cid, tid, use_llm=use_llm)
+        except KeyError as e:
+            raise HTTPException(404, str(e))
+        except ValueError as e:
+            raise HTTPException(400, str(e))
+    with db.db() as con:  # fail fast, with a clear message, before a job is started
+        r = con.execute("SELECT best_need_id FROM pair_scores WHERE company_id=? AND team_id=?", (cid, tid)).fetchone()
+    if r is None:
+        raise HTTPException(404, f"pair {cid} / {tid} not found; re-score the company first")
+    d = llm.describe("match_plan")
+    job = jobs.start(f"pair:{cid}/{tid}", matchmaker.deep_pair, cid, tid, use_llm, label=f"AI match {cid} × {tid}")
+    activity.update(f"pair:{cid}/{tid}", model=d["name"]) if not job.get("already_running") else None
+    return {"id": f"pair:{cid}/{tid}", "already_running": bool(job.get("already_running")), "model": d["name"], "external": d["external"]}
+
+
+@app.get("/api/activity")
+def activity_list(recent: float = 90):
+    """Everything running in the API or the worker right now, plus what finished in the last `recent` seconds (the progress panel polls this)."""
+    return {"items": activity.listing(recent), "now": time.time()}
+
+
+@app.get("/api/activity/{aid:path}")
+def activity_one(aid: str):
+    a = activity.get(aid)
+    if not a:
+        raise HTTPException(404, "no such activity")
+    return a
 
 
 @app.post("/api/matchmaking/for")
@@ -628,7 +662,11 @@ def matchmaking_for(body: dict = Body(...)):
             return matchmaker.run_for(cid, tid, "light")
         except ValueError as e:
             raise HTTPException(400, str(e))
-    return jobs.start(f"matchfor:{cid or tid}", matchmaker.run_for, cid, tid, stage, int(body.get("limit", 5)))
+    d = llm.describe("match_plan")
+    job = jobs.start(f"matchfor:{cid or tid}", matchmaker.run_for, cid, tid, stage, int(body.get("limit", 5)), label=f"AI match best pairs of {cid or tid}")
+    if not job.get("already_running"):
+        activity.update(f"matchfor:{cid or tid}", model=d["name"])
+    return {**job, "id": f"matchfor:{cid or tid}", "model": d["name"]}
 
 
 @app.get("/api/links")

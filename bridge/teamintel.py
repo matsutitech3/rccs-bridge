@@ -285,8 +285,13 @@ def run(sources: list[str] | None = None, team_ids: list[str] | None = None, for
     sources = [s for s in (sources or list(SOURCES)) if s in SOURCES]
     out: dict = {s: {"teams": 0, "new": 0, "errors": [], "notes": []} for s in sources}
     touched: set[str] = set()
+    from . import activity
+    plan = {s: list(_due(team_ids, s, 0 if force else recheck_days(s), limit)) for s in sources}
+    grand, seen = max(1, sum(len(v) for v in plan.values())), 0
     for s in sources:
-        for tid in _due(team_ids, s, 0 if force else recheck_days(s), limit):
+        for k, tid in enumerate(plan[s]):
+            activity.report(f"{s}: team {k + 1} of {len(plan[s])} ({tid})", done=seen, total=grand, expected_s=5)
+            seen += 1
             try:
                 if s == "pages":
                     r = teampages.ingest_team(tid)

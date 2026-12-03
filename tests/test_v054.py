@@ -78,7 +78,7 @@ def test_api_pair_ai_and_for_and_links():
     matchmaker.light(["JP-8204"])
     tid = matchmaker.pairs(company="JP-8204")[0]["team_id"]
     with TestClient(api.app) as c:
-        r = c.post("/api/matchmaking/pair/ai", json={"company_id": "JP-8204", "team_id": tid})
+        r = c.post("/api/matchmaking/pair/ai", json={"company_id": "JP-8204", "team_id": tid, "sync": True})
         assert r.status_code == 200 and r.json()["match_id"]
         assert c.post("/api/matchmaking/pair/ai", json={"company_id": "JP-8204", "team_id": "nope"}).status_code == 404
         assert c.post("/api/matchmaking/for", json={}).status_code == 400

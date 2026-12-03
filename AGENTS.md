@@ -45,3 +45,8 @@ Weights and thresholds in `matcher.py`/`config.py` are placeholders: change them
 * `bridge/links.py`: pure URL building for shortcut links (Fugaku results navigator, achievements, highlights, HPCI DB, Scholar, dblp...). Never fetched.
 * `matchmaker.deep_pair` / `run_for`: on-demand, human-triggered matching (ignores redundancy skip and hourly budget, but is recorded in `match_runs`). Still contacts nobody.
 * `bridge/static/views-f.js` wraps `showTeam`, `showCompany`, `VIEWS.match` and `VIEWS.matchmaking` to add the shortcut cards and the Quick actions bar.
+
+## v0.5.8 additions
+* `bridge/activity.py` (tables `activity`, `step_stats`): the shared progress board. Use `with activity.track(id, label):` for long work and `activity.report(step, done=, total=, pct=, pct_to=, expected_s=, model=)` anywhere beneath it (no-op outside a tracked job); `activity.slot(lo, hi, prefix)` squeezes one item's percentages into its share of a multi-item bar. `jobs.start(name, fn, label=)` and `scheduler.run_job` track automatically (scheduler ids are `job:<name>`). New background loops must report per item. Process roles (`activity.ROLE`) keep a restart of one process from failing the other's rows.
+* `llm.describe(task)` is the only source for "which model runs this": the UI chip, progress bars and stored matches use it. Never print `config.LLM_MODEL` as the matching model.
+* AI-step failures (`matcher.SOFT`) always degrade to heuristic with a warning; buttons that start long work go through a tracked job and `watchActivity()` (views-g.js), never a long synchronous request.

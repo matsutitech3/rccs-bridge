@@ -143,3 +143,6 @@ The company card has a Profile tab fed by `bridge/collectors/companyintel.py` (g
 
 ## v0.5.4: shortcuts and the R-CCS newsroom
 Every pair has an **AI match now** button (full match for that pair immediately), team/company pages have re-score and AI-match buttons, and links to the Fugaku results navigator, research highlights, HPCI publications and R-CCS news are everywhere. The **R-CCS news** tab collects R-CCS news, press releases and Fugaku research highlights and links them to teams. See docs/MANUAL.md.
+
+## v0.5.8: progress bars
+Every background action reports live progress (`/api/activity`, bottom-left panel, inline bars on the AI match buttons); the AI match is a tracked job; the header names the model that really runs the match tasks.

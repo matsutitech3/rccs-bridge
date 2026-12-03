@@ -124,3 +124,15 @@ svg.net .lbl{font-size:13px;fill:var(--ink)}svg.net .ini{font-size:16px;font-wei
 button{color:var(--ink)}button.pri{color:#fff}button.pri:disabled{color:#fff}
 @media (prefers-color-scheme:dark){button.pri{color:#0b1220}button.pri:disabled{color:#0b1220}}
 button.ghost,button.danger{color:var(--acc)}button.danger{color:var(--bad)}
+/* v0.5.8 progress bars */
+.pbar{height:9px;border-radius:6px;background:var(--soft);border:1px solid var(--line);overflow:hidden;margin:5px 0}
+.pfill{height:100%;background:var(--acc);border-radius:6px;transition:width .35s ease}
+.pview.done .pfill{background:var(--ok)}.pview.failed .pfill{background:var(--bad)}.pview.stalled .pfill{background:var(--warn)}
+.pbar.indet .pfill{width:35%!important;animation:pind 1.3s ease-in-out infinite}@keyframes pind{0%{margin-left:-35%}100%{margin-left:100%}}
+.ptitle{font-weight:600;color:var(--ink)}.psub{color:var(--mute)}.pstate{display:inline-block;min-width:1.2em}
+.pview.failed .ptitle{color:var(--bad)}.pview.done .ptitle{color:var(--ok)}
+.pview{padding:6px 0;border-top:1px solid var(--line)}.pview:first-child{border-top:0}
+#activity{position:fixed;left:14px;bottom:14px;width:min(430px,calc(100vw - 28px));max-height:55vh;overflow:auto;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:12px;box-shadow:0 6px 24px rgba(16,24,40,.25);z-index:40;padding:8px 12px}
+#activity .ahead{cursor:pointer;display:flex;justify-content:space-between;align-items:center;padding:2px 0}
+.pinline{margin-top:8px;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:var(--card);flex-basis:100%}
+.pinline .pview{border-top:0;padding:0}

@@ -675,14 +675,21 @@ def run_cycle(per_day: int | None = None, client: httpx.Client | None = None, se
     n = per_day or config.ENRICH_PER_DAY
     out = {"profiles": 0, "news": 0, "errors": []}
     prof = [s for s in config.ENRICH_SOURCES if s in FUNCS and s != "news"]
-    for c in discovery._due("intel", n, config.ENRICH_RECHECK_DAYS):
+    from .. import activity
+    todo = list(discovery._due("intel", n, config.ENRICH_RECHECK_DAYS))
+    news_todo = list(discovery._due("news", n * 2, config.NEWS_RECHECK_DAYS))
+    grand = max(1, len(todo) + len(news_todo))
+    activity.report("Reading company sites and profiles", done=0, total=grand, expected_s=6)
+    for i, c in enumerate(todo):
+        activity.report(f"Profile {i + 1} of {len(todo)}: {c.get('name_ja') or c.get('id')}", done=i, total=grand, expected_s=6)
         try:
             r = enrich(c, prof, client=client, search_fn=search_fn, pause=pause)
             out["profiles"] += 1
             out["errors"] += [f'{c["name_ja"]}/{k}: {v["detail"]}' for k, v in r.items() if v["status"] == "error"][:2]
         except Exception as e:
             out["errors"].append(f'{c["name_ja"]}: {type(e).__name__}: {e}'[:200])
-    for c in discovery._due("news", n * 2, config.NEWS_RECHECK_DAYS):
+    for j, c in enumerate(news_todo):
+        activity.report(f"News {j + 1} of {len(news_todo)}: {c.get('name_ja') or c.get('id')}", done=len(todo) + j, total=grand, expected_s=3)
         try:
             enrich(c, ["news"], client=client, pause=0)
             out["news"] += 1

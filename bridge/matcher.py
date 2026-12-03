@@ -7,9 +7,10 @@ Weights and thresholds are PLACEHOLDERS to be calibrated with the replay harness
 """
 import json
 import math
+import time
 from datetime import date, datetime
 
-from . import archetypes, config, db, llm, store, teamintel
+from . import activity, archetypes, config, db, llm, store, teamintel
 from .textutil import BM25
 
 GRADE_W = {"A": 1.0, "B": 0.85, "C": 0.65, "D": 0.45, "E": 0.25}
@@ -198,6 +199,10 @@ value), F (financial value / business opportunity), St (strategic value for R-CC
 Do not reward length. Reply with JSON: {"S":n,"I":n,"F":n,"St":n,"justification":str}"""
 
 
+# a model that answers with the wrong JSON shape must degrade to the heuristic like an unreachable one, never fail the whole match
+SOFT = (llm.LLMError, KeyError, TypeError, ValueError, AttributeError)
+
+
 def _llm_topic(need: dict, comp: dict, base: dict) -> dict:
     cards = [{"team": c["team_name"], "pi": c["pi"], "title": c["title"], "summary": c["summary"],
               "scale": c["demonstrated_scale"], "trl": c["trl"], "constraints": c["constraints"],
@@ -218,7 +223,7 @@ def _llm_judge(need: dict, topic: dict, comp: dict, heur: dict) -> dict:
     j = llm.chat_json(SYS_JUDGE, user, model=config.LLM_JUDGE_MODEL or None, task="match_judge")
     clamp = lambda v: round(max(0.0, min(100.0, float(v))), 1)
     return {"S": clamp(j["S"]), "I": clamp(j["I"]), "F": clamp(j["F"]), "St": clamp(j["St"]), "gate": heur["gate"],
-            "judge": f"llm:{llm.effective_model(config.LLM_JUDGE_MODEL or None)}", "justification": j.get("justification", "")}
+            "judge": "llm:" + (llm.describe("match_judge")["model"] if llm.describe("match_judge")["source"] == "routed" else llm.effective_model(config.LLM_JUDGE_MODEL or None)), "justification": j.get("justification", "")}
 
 
 # ---------------------------------------------------------------- public entry point
@@ -240,9 +245,11 @@ def run_match(need_text: str = "", need_id: int | None = None, k: int = 10, use_
         ev = {r["team_id"]: r["n"] for r in con.execute("SELECT team_id, COUNT(*) n FROM evidence GROUP BY team_id")}
     if not caps:
         raise RuntimeError("no capability cards loaded; run seed")
+    activity.report("Ranking research capabilities against the need", pct=3, pct_to=15, expected_s=1)
     na = need["archetypes"]
     ranked = rank_capabilities(need_text, na, caps)
     teams = best_per_team(ranked, na)
+    activity.report("Composing the team and scoring (heuristic)", pct=15, pct_to=22, expected_s=1)
     comp = compose(na, teams, max_teams=max_teams)
     heur = heuristic_scores(need, comp, ev)
     topic = heuristic_topic(need, comp) if comp["members"] else {"topic": "No credible match", "rationale": "No capability covers any archetype.", "plan": None}
@@ -250,16 +257,27 @@ def run_match(need_text: str = "", need_id: int | None = None, k: int = 10, use_
     scores = dict(heur)
     any_llm = llm.available("match_plan") or llm.available("match_judge")
     want_llm = any_llm if use_llm is None else use_llm
+    used: dict = {}
     if want_llm and comp["members"] and any_llm:
+        d1, d2 = llm.describe("match_plan"), llm.describe("match_judge")
+        used = {"plan": d1["name"], "judge": d2["name"]}
+        k1, k2 = "llm:match_plan:" + d1["name"], "llm:match_judge:" + d2["name"]
+        e1, e2 = activity.expected(k1, 18), activity.expected(k2, 6)
+        activity.report(f"{d1['name']} is writing the R&D topic and PoC plan", pct=22, pct_to=70, expected_s=e1, model=d1["name"])
+        t0 = time.time()
         try:
             topic = _llm_topic(need, comp, topic)
             mode = "llm"
-        except llm.LLMError as e:
+            activity.learn(k1, time.time() - t0)
+        except SOFT as e:
             warnings.append(f"LLM topic step failed, kept the heuristic topic: {e}")
+        activity.report(f"{d2['name']} is scoring S / I / F / St", pct=70, pct_to=95, expected_s=e2, model=d2["name"])
+        t0 = time.time()
         try:
             scores = _llm_judge(need, topic, comp, heur)
             mode = "llm"
-        except llm.LLMError as e:
+            activity.learn(k2, time.time() - t0)
+        except SOFT as e:
             warnings.append(f"LLM scoring step failed, kept heuristic scores: {e}")
     elif use_llm and not any_llm:
         warnings.append("LLM requested but none is configured (.env BRIDGE_LLM_* or a routed AI provider); heuristic mode used.")
@@ -267,7 +285,7 @@ def run_match(need_text: str = "", need_id: int | None = None, k: int = 10, use_
         "need": {k: need.get(k) for k in ("id", "company", "sector", "title", "grade", "synthetic", "url")},
         "need_archetypes": {a: s for a, s in na.items()},
         "need_archetype_names": _names(na),
-        "mode": mode, "warnings": warnings,
+        "mode": mode, "warnings": warnings, "llm_used": used,
         "ranking": [{"rank": i + 1, "team_id": r["cap"]["team_id"], "team": r["cap"]["team_name"], "pi": r["cap"]["pi"],
                      "capability_id": r["cap"]["id"], "capability": r["cap"]["title"], "capabilities_used": [c["title"] for c in r.get("caps_used", [r["cap"]])], "fit": round(r["fit"], 3),
                      "coverage": round(r["coverage"], 3), "text_sim": round(r["text_sim"], 3),
@@ -282,6 +300,7 @@ def run_match(need_text: str = "", need_id: int | None = None, k: int = 10, use_
         "priority": priority(scores), "quadrant": quadrant(scores),
         "notes": "Scores in heuristic mode are transparent proxies, not rNPV; weights are placeholders pending replay calibration.",
     }
+    activity.report("Saving the match", pct=95, pct_to=99, expected_s=1)
     with db.db() as con:
         cur = con.execute("INSERT INTO matches(need_id,need_text,mode,result_json,created_at) VALUES(?,?,?,?,?)",
                           (need_id, need_text[:4000], mode, json.dumps(result, ensure_ascii=False), db.now()))

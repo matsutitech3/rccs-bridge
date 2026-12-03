@@ -257,9 +257,13 @@ def run_cycle(client: httpx.Client | None = None) -> dict:
         return {"detail": "news collection is switched off (Settings)"}
     c = client or netpolicy.Client(timeout=30, headers={"User-Agent": websearch.UA}, follow_redirects=False)
     out: dict = {}
+    from . import activity
     try:
+        activity.report("Reading the R-CCS news and Fugaku highlight lists", pct=2, pct_to=30, expected_s=30)
         out.update(collect_lists(c))
+        activity.report("Reading new entry pages", pct=30, pct_to=80, expected_s=max(10, 5 * config.NEWS_PER_CYCLE))
         out.update(read_entries(c, config.NEWS_PER_CYCLE))
+        activity.report("Downloading entry pictures", pct=80, pct_to=95, expected_s=15)
         out.update(media.fetch_pending(c, config.MEDIA_FETCH_PER_CYCLE) if config.MEDIA_FETCH else {})
     finally:
         if client is None:

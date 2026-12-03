@@ -1,4 +1,4 @@
-# R-CCS Bridge — Operating manual (v0.5.7, 2026-12-03)
+# R-CCS Bridge — Operating manual (v0.5.8, 2026-12-03)
 
 R-CCS Bridge matches R-CCS research assets (capability cards of each team) with industry needs and scores proposals. It runs on this PC in Docker and is used in the browser at **http://127.0.0.1:8080**. Nothing is ever sent to a company or a person; every external-facing output ends at a human decision.
 
@@ -147,12 +147,18 @@ Every request to an outside service passes a shared gate: a minimum gap between 
 - Matchmaking needs companies with **real** signals, which come from the EDINET key (Settings → Company sources) and the company discovery jobs. Until then the tab says no matches yet.
 
 ### Shortcuts and on-demand matching (new in v0.5.4, photo gallery in v0.5.5)
-- **AI match now** on every pair in the Matchmaking tab runs the full match for that one pair immediately with the AI model routed to the match tasks (heuristic if none is configured). It ignores the 14-day skip and the hourly budget because a person asked for it, but it is counted in "dives this hour". Takes up to a minute; the row refreshes with quadrant, priority, team rank and topic. **Open full match** shows the stored ranking, composition and proposal.
+- **AI match now** on every pair in the Matchmaking tab runs the full match for that one pair immediately with the AI model routed to the match tasks (heuristic if none is configured). It ignores the 14-day skip and the hourly budget because a person asked for it, but it is counted in "dives this hour". It runs as a background job with a **progress bar** under the row (step, the AI model working on it, seconds elapsed, time left for the step); with an external model such as Claude it takes about 20 seconds, a local model can take minutes. The row refreshes with quadrant, priority, team rank and topic when it ends. **Open full match** shows the stored ranking, composition and proposal.
 - **Re-score company** re-runs the light pass for that company (instant, no AI). **AI match company's top 5** runs the full match on its best five pairs in the background. The same buttons (*AI match best pairs*, *Re-score*) sit under the header of every team and every company page.
 - Each pair row has links: team, company, the need it was matched on (opens the Match tab with it), the team's news, the R-CCS team page, the company site, the Fugaku results navigator and the principal's Scholar search. Team and company pages have a **Shortcuts** card with more (dblp, Kabutan, Yahoo! Finance JP, news search, mentions on the R-CCS site, and the latest R-CCS news about the team).
 - The **Quick actions** bar (Match and Matchmaking tabs) runs matching now and links to the Fugaku results navigator, major achievements, research highlights, the HPCI publications database, R-CCS press releases and the photo gallery.
 - **Fugaku results (AI)** is R-CCS's *Supercomputer Report Navigator*, the generative-AI (RAG) service for exploring research outcomes on Fugaku and other Japanese supercomputers. It documents no query parameters, so the link opens its front page and the team and principal name is copied to your clipboard to paste into it. Research without a press release is in the HPCI publications database.
 - **R-CCS news tab**: news, press releases and Fugaku research highlights collected from the public R-CCS lists, each linked to the teams, principals and members it names, with the entry's own picture where it has one. Filter by text, team or kind; *Update now* starts a collection run (Settings → Schedule: switch it off, entry pages per run, years of archive followed). The pictures belong to RIKEN, and R-CCS asks for permission before photos are used or reproduced: they are cached for display inside this tool only, so link to the entry rather than copying the picture. Search also covers these entries ("R-CCS news"). Most R-CCS news pages carry no picture of their own (only the generic site logo, which is ignored), so entries without a thumbnail are normal. The **R-CCS photo gallery** strip (News tab and front page) shows photographs from the gallery page, refreshed weekly by the *media* job; each links to the gallery.
+
+### Progress bars and the activity panel (v0.5.8)
+- Every background action has a progress bar: the **AI match** buttons (inline, under the row or the Shortcuts card), and a panel in the **bottom-left corner** ("Running in the background: n") that lists *everything* running in the web service **and in the worker**: the 15-minute AI deep-dive (pair 3 of 8, the model working on it), the light pass, news and picture runs, team and company updates, discovery, EDINET, the search index. Finished actions stay for 90 seconds with their result or error; click the header to fold the panel, *dismiss* to remove a line.
+- The bar fills at the speed the step usually takes (the system learns the typical duration of each AI step) and waits at 97% until the step really ends; "taking longer than usual…" appears when it overruns; "no sign of life for N min" means nothing has reported for 10 minutes (an AI call ends by itself at its time-out: 3 minutes for external providers, 10 for a local model).
+- The header chip now names the model that really does the matching. If the match tasks are routed to Claude in the *AI models* tab it reads **AI matching: Anthropic Claude · <model>**; before 0.5.8 it always showed the .env (local) model even when Claude was selected, which was only a wrong label. Hover for the model of every task.
+- If an AI model answers in a wrong shape (missing fields, not JSON) the match no longer fails: that step falls back to the heuristic and the row says so in its warning.
 
 ### Pictures
 The front page (**Match** tab) has a banner with the live R-CCS home-page pictures, a few figures, the best matches drawn as a network (teams with their principal's portrait on the left, companies with their logo on the right; line width is the score, blue lines have an AI deep-dive; click a node to open it) and a mosaic of the divisions with their principals. Portraits and logos also appear in the team and company lists and pages and on the matchmaking cards; the team page shows its research figure under *Overview*.
@@ -190,6 +196,15 @@ Match → choose a need (or write one) → **Run match**. You get the detected p
 | Companies tab is empty | Status → *Download & load JPX + EDINET lists*. |
 
 ## 10. What changed
+
+### v0.5.8
+- **Progress bars for all background work**: new `activity` board shared by the web service and the worker; `GET /api/activity` and `/api/activity/{id}`; bottom-left panel plus inline bars for the AI match buttons. Background runs (top 5, best pairs, deep-dive cycle, news, pictures, teams, companies...) show pair/company counts and the current step.
+- **AI match is now a background job** (`POST /api/matchmaking/pair/ai` returns at once with an id; `sync: true` keeps the old wait). Before, the browser held one request open for the whole run with no feedback.
+- **Fix**: the header chip and match records named the .env (local) model although the match tasks were routed to Claude. `llm.describe(task)` now names the routed provider and model everywhere; each stored match records which models wrote the plan and the scores (`llm_used`).
+- **Fix**: a model that returned JSON of the wrong shape made the whole match fail (HTTP 500 on the button); it now degrades to the heuristic with a warning.
+- **Fix**: the "top 5 / best pairs" buttons refreshed the list after a fixed minute (before the run ended) and the team/company versions gave no completion signal; they now follow the job and report "AI matched n of m pairs".
+- Browser requests give up with a clear message after 3 minutes instead of hanging.
+- Measured on your system: one AI match takes about 20 s with Claude (plan 15-17 s, scoring 4 s); the 15-minute deep-dive of 16 pairs took 345 s.
 
 ### v0.5.7
 - **Fix**: AI match / star / seen / dismiss on a pair row inside a company or team page no longer jumps back to the first tab: only that row is refreshed in place (the page, tab and scroll stay).

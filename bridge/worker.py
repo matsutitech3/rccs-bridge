@@ -4,18 +4,20 @@ import faulthandler
 import time
 import traceback
 
-from . import config, db, scheduler, search, settings, store
+from . import activity, config, db, scheduler, search, settings, store
 
 
 def main() -> None:
     faulthandler.enable()                      # fatal signals print a stack trace
     faulthandler.dump_traceback_later(1800, repeat=True)  # a stack dump every 30 min shows where a stuck job waits
+    activity.ROLE = "worker"
     db.init()
     store.seed()
     try:
         search.ensure_fresh()
     except Exception:
         traceback.print_exc()
+    activity.reset_stale("worker")
     n = scheduler.reset_stale()
     print("[worker] started; jobs:", ", ".join(scheduler.JOBS), f"({n} interrupted job(s) will be re-run)" if n else "", flush=True)
     while True:

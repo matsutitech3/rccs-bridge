@@ -5,7 +5,10 @@ for(const n of ['append','replaceChildren']){const o=Element.prototype[n];Elemen
 function h(tag,attrs={},...kids){const e=document.createElement(tag);for(const[k,v]of Object.entries(attrs||{})){if(k==='class')e.className=v;else if(k.startsWith('on'))e.addEventListener(k.slice(2),v);else if(v!==false&&v!=null)e.setAttribute(k,v===true?'':v)}
  for(const c of kids.flat(3)){if(c==null||c===false)continue;e.append(c.nodeType?c:document.createTextNode(String(c)))}return e}
 async function api(path,opt){const o=opt&&opt.body!==undefined?{method:opt.method||'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(opt.body)}:(opt||{});
- const r=await fetch(path,o);if(!r.ok){let t=await r.text();try{t=JSON.parse(t).detail||t}catch(e){}throw new Error(typeof t==='string'?t:JSON.stringify(t))}
+ const ctl=new AbortController(),to=setTimeout(()=>ctl.abort(),180000);o.signal=ctl.signal;let r;
+ try{r=await fetch(path,o)}catch(e){throw new Error(e.name==='AbortError'?'The service did not answer within 3 minutes ('+path+'). It may be busy or restarting; the progress panel shows what is running.':'Cannot reach the service ('+e.message+')')}finally{clearTimeout(to)}
+ if(o.method==='POST'&&typeof pokeActivity==='function'&&!path.startsWith('/api/activity'))setTimeout(pokeActivity,700);
+ if(!r.ok){let t=await r.text();try{t=JSON.parse(t).detail||t}catch(e){}throw new Error(typeof t==='string'?t:JSON.stringify(t))}
  const ct=r.headers.get('content-type')||'';return ct.includes('json')?r.json():r.text()}
 function toast(msg,bad){const t=h('div',{class:bad?'bad':''},msg);$('#toast').append(t);setTimeout(()=>t.remove(),bad?9000:4000)}
 const fail=e=>toast(String(e.message||e),true);
@@ -69,10 +72,17 @@ const VIEWS={};let cur='match',health={},HP=new URLSearchParams();
 function parseHash(){HP=new URLSearchParams(location.hash.slice(1));cur=TABS[HP.get('tab')]?HP.get('tab'):'match'}
 function go(tab,params={}){const p=new URLSearchParams({tab,...params}).toString();if(location.hash.slice(1)===p){parseHash();render()}else location.hash=p}  /* same address = refresh the view (no hashchange fires) */
 function nav(){$('#nav').replaceChildren(...Object.entries(TABS).map(([k,v])=>h('button',{class:k===cur?'on':'',onclick:()=>go(k)},v)))}
+/* the chip names the model that really does the matching: the provider a task is routed to wins over the .env model */
+function llmChip(){const L=health.llm||{},m=L.match||{},e=L.env||{};
+ if(!L.any_available)return h('span',{class:'chip',onclick:()=>go('ai'),title:'No AI model is set up: matching uses the transparent heuristic. Add one in the AI models tab.'},'heuristic mode');
+ const routed=Object.entries(L.tasks||{}).filter(([k,v])=>v.source==='routed');
+ const txt=m.source==='routed'?'AI matching: '+m.name:'AI: '+(e.name||m.name);
+ const tip=Object.entries(L.tasks||{}).map(([k,v])=>k+' → '+v.name+(v.external?' (external)':'')).join('\n')+'\n(.env default: '+(e.name||'none')+')';
+ return h('span',{class:'chip',onclick:()=>go('ai'),title:tip},txt+(routed.length&&m.source==='routed'&&e.source!=='none'?' · others: '+(e.model||'default'):''))}
 async function chips(){try{health=await api('/api/health')}catch(e){return}const c=health.counts;$('#ver').textContent='v'+health.version;
  const need=[];if(!health.openalex_key_set)need.push('OpenAlex key');if(!health.edinet_key_set)need.push('EDINET key');
  $('#chips').replaceChildren(...[h('span',{class:'chip'},c.teams+' teams · '+c.capabilities+' cards ('+health.approved_capabilities+' approved)'),h('span',{class:'chip'},c.needs+' needs · '+c.evidence+' research items'),
-  h('span',{class:'chip',onclick:()=>go('ai')},health.llm.available?('LLM: '+(health.llm.model||health.llm.provider)):'heuristic mode'),health.ai_providers?h('span',{class:'chip',onclick:()=>go('ai')},health.ai_providers+' AI provider'+(health.ai_providers>1?'s':'')):null,
+  llmChip(),health.ai_providers?h('span',{class:'chip',onclick:()=>go('ai')},health.ai_providers+' AI provider'+(health.ai_providers>1?'s':'')):null,
   need.length?h('span',{class:'chip alert',title:'Open Settings',onclick:()=>go('settings')},'⚠ missing: '+need.join(', ')):null].filter(Boolean))}
 async function render(){const m=$('#main');nav();m.replaceChildren(...skeleton(2));try{const el=h('div');await VIEWS[cur](el);m.replaceChildren(...el.childNodes)}catch(e){m.replaceChildren(h('div',{class:'card err'},String(e)))}window.scrollTo(0,0)}
 async function boot(){parseHash();addEventListener('hashchange',()=>{parseHash();render()});addEventListener('keydown',e=>{if(e.key==='/'&&!/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)){const q=document.querySelector('input.q');if(q){e.preventDefault();q.focus()}}});
