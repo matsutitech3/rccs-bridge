@@ -1,4 +1,4 @@
-# R-CCS Bridge — Operating manual (v0.5.0, 2026-12-03)
+# R-CCS Bridge — Operating manual (v0.5.2, 2026-12-03)
 
 R-CCS Bridge matches R-CCS research assets (capability cards of each team) with industry needs and scores proposals. It runs on this PC in Docker and is used in the browser at **http://127.0.0.1:8080**. Nothing is ever sent to a company or a person; every external-facing output ends at a human decision.
 
@@ -171,6 +171,12 @@ Match → choose a need (or write one) → **Run match**. You get the detected p
 | Companies tab is empty | Status → *Download & load JPX + EDINET lists*. |
 
 ## 10. What changed
+
+### v0.5.2
+- A periodic job that was running when the worker restarted (for example during `rccs update`) is now marked *interrupted* and re-run at once, instead of showing *running* and being skipped for an hour.
+
+### v0.5.1
+- Diagnostics for the periodic jobs: every job now logs its start and end in `rccs logs`, any kind of failure is recorded in Status → Periodic updates (a job can no longer be left showing *running* without a reason), and the worker writes a stack dump every 30 minutes. Added after the first live run of v0.5.0 read only one team page before the *teams* job stopped without a recorded reason; if it happens again, send me the output of `rccs logs`.
 
 ### v0.5.0
 - **Whole centre**: all 7 divisions and 43 teams/units of R-CCS registered, with draft cards from their own pages for PI review (organisation read from the R-CCS website on 2026-12-03; verify before relying on leader names).

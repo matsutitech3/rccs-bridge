@@ -170,6 +170,29 @@ def test_scheduler_due_run_configure_and_waiting(monkeypatch):
         con.execute("DELETE FROM schedule")
 
 
+def test_reset_stale_marks_interrupted_and_makes_due():
+    with db.db() as con:
+        con.execute("DELETE FROM schedule")
+        con.execute("INSERT INTO schedule(job,last_start,last_status) VALUES('teams',?, 'running')", (time.time() - 60,))
+    assert "teams" not in scheduler.due_jobs()
+    assert scheduler.reset_stale() == 1
+    assert "teams" in scheduler.due_jobs()
+    st = {j["job"]: j for j in scheduler.status()}["teams"]
+    assert st["last_status"] == "interrupted"
+    with db.db() as con:
+        con.execute("DELETE FROM schedule")
+
+
+def test_run_job_records_non_exception_failures(monkeypatch):
+    def bad():
+        raise GeneratorExit("boom")
+    monkeypatch.setitem(scheduler.JOBS, "reindex", ("Search index", 1.0, bad, True))
+    assert scheduler.run_job("reindex")["status"] == "error"
+    with db.db() as con:
+        assert con.execute("SELECT last_status FROM schedule WHERE job='reindex'").fetchone()[0] == "error"
+        con.execute("DELETE FROM schedule")
+
+
 # -------------------------------------------------------------------------------------------------------------------- matchmaking
 def _seed_company_with_need(cid, code, name, text, grade="B"):
     make_company(cid, code, name)

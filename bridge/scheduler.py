@@ -89,6 +89,12 @@ def _row(con, name):
     return con.execute("SELECT * FROM schedule WHERE job=?", (name,)).fetchone()
 
 
+def _finish(name: str, t0: float, status: str, detail: str) -> None:
+    with db.db() as con:
+        con.execute("UPDATE schedule SET last_end=?, last_status=?, last_detail=? WHERE job=?", (db.now(), status, detail, name))
+        con.execute("INSERT INTO runs(kind,started,finished,status,detail) VALUES(?,?,?,?,?)", (f"job:{name}", t0, db.now(), status, detail[:2000]))
+
+
 def run_job(name: str) -> dict:
     """Run one job now (also used by the 'run now' buttons). Records start/end/status in `schedule` and a line in `runs`."""
     if name not in JOBS:
@@ -96,18 +102,29 @@ def run_job(name: str) -> dict:
     t0 = db.now()
     with db.db() as con:
         con.execute("INSERT INTO schedule(job,last_start,last_status) VALUES(?,?,'running') ON CONFLICT(job) DO UPDATE SET last_start=excluded.last_start, last_status='running'", (name, t0))
+    print(f"[scheduler] {name}: start", flush=True)
     try:
         res = JOBS[name][2]()
         status, detail = "ok", json.dumps(res, ensure_ascii=False, default=str)[:1500]
     except netpolicy.RateLimited as e:
         status, detail, res = "waiting", f"stopped early, will retry next time: {e}", {"waiting": str(e)}
-    except Exception as e:
+    except BaseException as e:  # also non-Exception failures: the job must never be left 'running' without a trace
         traceback.print_exc()
         status, detail, res = "error", f"{type(e).__name__}: {e}"[:600], {"error": str(e)}
-    with db.db() as con:
-        con.execute("UPDATE schedule SET last_end=?, last_status=?, last_detail=? WHERE job=?", (db.now(), status, detail, name))
-        con.execute("INSERT INTO runs(kind,started,finished,status,detail) VALUES(?,?,?,?,?)", (f"job:{name}", t0, db.now(), status, detail[:2000]))
+        if isinstance(e, (KeyboardInterrupt, SystemExit)):
+            _finish(name, t0, status, detail)
+            raise
+    _finish(name, t0, status, detail)
+    print(f"[scheduler] {name}: {status} in {db.now() - t0:.1f}s", flush=True)
     return {"job": name, "status": status, "seconds": round(db.now() - t0, 1), "result": res}
+
+
+def reset_stale() -> int:
+    """Called once when the worker starts: a job still marked 'running' belonged to a process that no longer exists (restart, update), so it is
+    marked 'interrupted' and becomes due again at once instead of blocking for an hour."""
+    with db.db() as con:
+        return con.execute("UPDATE schedule SET last_status='interrupted', last_end=?, last_detail='the worker was restarted while this job was running' WHERE last_status='running'",
+                           (db.now(),)).rowcount
 
 
 def due_jobs(now: float | None = None) -> list[str]:
@@ -120,7 +137,9 @@ def due_jobs(now: float | None = None) -> list[str]:
                 continue
             if r and r["last_status"] == "running" and r["last_start"] and now - r["last_start"] < 3600:
                 continue  # another process is on it (a stale 'running' older than an hour is retried)
-            if not r or not r["last_start"] or now - r["last_start"] >= _interval(name, r) * 3600:
+            if r and r["last_status"] == "interrupted":
+                out.append(name)
+            elif not r or not r["last_start"] or now - r["last_start"] >= _interval(name, r) * 3600:
                 out.append(name)
     return out
 
