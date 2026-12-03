@@ -42,13 +42,29 @@ FIELDS: list[dict] = [
     dict(key="TEAM_RECHECK_DAYS", group="Schedule", label="Team re-check interval (days)", kind="int"),
     dict(key="TEAM_PAGES_DAYS", group="Schedule", label="Team page re-read interval (days)", kind="float"),
     dict(key="TEAMS_PER_CYCLE", group="Schedule", label="Teams refreshed per hourly slice", kind="int"),
+    dict(key="MEDIA_FETCH", group="Schedule", label="Fetch pictures (R-CCS banners, team portraits, company logos)", kind="bool",
+         help="The worker downloads each picture once from the page it appears on (robots.txt and the rate limits respected) and keeps it in the database."),
+    dict(key="MEDIA_TEAMS_PER_CYCLE", group="Schedule", label="Team pages read for portraits per hourly slice", kind="int"),
+    dict(key="MEDIA_COMPANIES_PER_CYCLE", group="Schedule", label="Company home pages read for logos per hourly slice", kind="int"),
+    dict(key="MEDIA_FETCH_PER_CYCLE", group="Schedule", label="Pictures downloaded per hourly slice", kind="int"),
     dict(key="NET_POLICY", group="Schedule", label="Rate-limit external services (strongly recommended)", kind="bool",
          help="Per-host spacing, daily caps and back-off after 429/503 for every outgoing request. Switch off only for testing."),
     dict(key="MATCH_LIGHT_HOURS", group="Matchmaking", label="Lightweight matching interval (hours)", kind="float"),
     dict(key="MATCH_PROMISING", group="Matchmaking", label="Promising threshold (light score 0-1)", kind="float",
          help="A team-company pair at or above this score is escalated to an AI deep-dive automatically. Placeholder value: calibrate with replay evidence."),
-    dict(key="MATCH_DEEP_PER_DAY", group="Matchmaking", label="AI deep-dives per day", kind="int", help="Upper bound on automatic deep-dives (each may call the AI model)."),
-    dict(key="MATCH_DEEP_RECHECK_DAYS", group="Matchmaking", label="Deep-dive refresh interval (days)", kind="int"),
+    dict(key="MATCH_DEEP_INTERVAL", group="Matchmaking", label="Deep-dive job runs every", kind="choice", choices=list(config.DEEP_INTERVALS),
+         help="How often the deep-diver wakes up and works through promising pairs. Each wake-up does at most one quarter of an hour's budget (8 per hour = 2 per 15 min)."),
+    dict(key="MATCH_DEEP_PER_HOUR", group="Matchmaking", label="AI deep-dives per hour (upper bound)", kind="int",
+         help="Rolling one-hour budget for automatic deep-dives (each may call the AI model). 0 pauses them."),
+    dict(key="MATCH_DEEP_RECHECK_DAYS", group="Matchmaking", label="Skip an unchanged pair for (days)", kind="int",
+         help="A pair already dug whose team and company inputs have not changed significantly is skipped this long. A significant change re-opens it at once."),
+    dict(key="MATCH_DEEP_RETRY_HOURS", group="Matchmaking", label="Retry a failed deep-dive after (hours)", kind="float"),
+    dict(key="MATCH_DEEP_CHANGE_GAP_HOURS", group="Matchmaking", label="Re-dig a changed pair at most every (hours)", kind="float",
+         help="Stops a pair whose inputs keep changing from being re-dug on every wake-up."),
+    dict(key="MATCH_FP_SIGNALS", group="Matchmaking", label="Company change counts when it touches its N strongest signals", kind="int",
+         help="'Significant change' of a company = a different set of its N strongest signals (new, dropped or re-graded). Weak stray signals are ignored."),
+    dict(key="MATCH_FP_ARCH_MIN", group="Matchmaking", label="Team change counts for archetype weights from", kind="float",
+         help="'Significant change' of a team = a card added, removed, re-summarised or re-graded, or an archetype at or above this weight appearing or disappearing."),
     dict(key="MATCH_TOP_TEAMS", group="Matchmaking", label="Teams kept per company", kind="int"),
     dict(key="CONTACT", group="Schedule", label="Contact string in crawler User-Agent", kind="str",
          help="Put a real mailbox so site operators can reach you."),
@@ -66,7 +82,8 @@ def _cast(f: dict, raw: str):
     if k == "bool":
         return str(raw).strip().lower() in ("1", "true", "yes", "on")
     if k == "choice":
-        v = str(raw).strip().lower()
+        v = str(raw).strip()
+        v = next((c for c in f["choices"] if c.lower() == v.lower()), v)
         if v not in f["choices"]:
             raise ValueError(f'{f["key"]}: must be one of {", ".join(f["choices"])}')
         return v

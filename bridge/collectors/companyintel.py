@@ -505,6 +505,11 @@ def src_site(c: dict, cl: httpx.Client, **_) -> dict:
     if not got:
         return {"status": "none", "detail": f"could not read {urlparse(site).netloc} (blocked by robots.txt, not public, or not HTML)"}
     final, html = got
+    try:
+        from .. import media
+        media.register_company_html(c["id"], final, html)  # logo address from the page we already hold
+    except Exception:
+        pass
     d = parse_site(html, final)
     links = [{"kind": k, "url": u, "label": (t if t and len(t) <= 25 else LINK_KINDS[k]), "verified": True} for k, (u, t) in d["links"].items()]
     links += probe_sections(c, final, {x["kind"] for x in links}, cl)

@@ -51,6 +51,11 @@ def _reindex():
     return search.ensure_fresh()
 
 
+def _media():
+    from . import media
+    return media.run_cycle()
+
+
 def _match_light():
     from . import matchmaker
     return matchmaker.light()
@@ -58,7 +63,7 @@ def _match_light():
 
 def _match_deep():
     from . import matchmaker
-    return matchmaker.deep()
+    return matchmaker.deep(limit=matchmaker.per_wakeup())
 
 
 # name: (label, default interval in hours, function, enabled by default)
@@ -69,7 +74,8 @@ JOBS: dict[str, tuple[str, float, callable, bool]] = {
     "edinet":     ("EDINET new filings", 24.0, _edinet, True),
     "universe":   ("Company registry (JPX + EDINET lists)", 24.0 * 30, _universe, True),
     "match_light": ("Matchmaking: lightweight pass over all pairs", 24.0, _match_light, True),
-    "match_deep": ("Matchmaking: AI deep-dive on promising pairs", 3.0, _match_deep, True),
+    "match_deep": ("Matchmaking: AI deep-dive on promising pairs", 0.25, _match_deep, True),
+    "media":      ("Pictures: R-CCS banners, team portraits, company logos", 1.0, _media, True),
     "reindex":    ("Search index", 1.0, _reindex, True),
 }
 
@@ -82,6 +88,8 @@ def _interval(name: str, row) -> float:
         default = config.UNIVERSE_REFRESH_DAYS * 24
     elif name == "match_light":
         default = config.MATCH_LIGHT_HOURS
+    elif name == "match_deep":
+        return config.deep_interval_hours()  # chosen in Settings → Matchmaking
     return (row["interval_s"] / 3600.0) if row and row["interval_s"] else default
 
 
@@ -167,12 +175,15 @@ def status() -> list[dict]:
 def configure(name: str, enabled: bool | None = None, interval_hours: float | None = None) -> dict:
     if name not in JOBS:
         raise KeyError(name)
+    if interval_hours is not None and interval_hours < 0.25:
+        raise ValueError("interval must be at least 15 minutes")
+    if interval_hours is not None and name == "match_deep":  # the interval of this job lives in Settings (a fixed menu): take the nearest entry
+        from . import settings
+        settings.save({"MATCH_DEEP_INTERVAL": min(config.DEEP_INTERVALS, key=lambda k: abs(config.DEEP_INTERVALS[k] - interval_hours))})
     with db.db() as con:
         con.execute("INSERT OR IGNORE INTO schedule(job) VALUES(?)", (name,))
         if enabled is not None:
             con.execute("UPDATE schedule SET enabled=? WHERE job=?", (int(enabled), name))
         if interval_hours is not None:
-            if interval_hours < 0.25:
-                raise ValueError("interval must be at least 15 minutes")
-            con.execute("UPDATE schedule SET interval_s=? WHERE job=?", (interval_hours * 3600, name))
+            con.execute("UPDATE schedule SET interval_s=? WHERE job=?", (None if name == "match_deep" else interval_hours * 3600, name))
     return next(s for s in status() if s["job"] == name)

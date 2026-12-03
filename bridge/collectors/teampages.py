@@ -154,6 +154,11 @@ def ingest_team(team_id: str, client: httpx.Client | None = None) -> dict:
                 r.raise_for_status()
                 new += int(snapshot_page(team_id, url, r.text))
                 try:
+                    from .. import media
+                    media.register_team_html(team_id, str(r.url), r.text)  # portrait / figure addresses come from the page we already hold: no extra request
+                except Exception:
+                    pass
+                try:
                     draft_card(team_id, url, r.text)
                 except Exception as e:  # a card is a convenience; the snapshot already succeeded
                     errs.append(f"{url}: draft card failed: {type(e).__name__}: {e}")

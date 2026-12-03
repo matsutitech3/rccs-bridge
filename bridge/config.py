@@ -74,6 +74,22 @@ TEAM_PAGES_DAYS = float(os.getenv("TEAM_PAGES_DAYS", "7"))          # re-read ea
 TEAMS_PER_CYCLE = int(os.getenv("TEAMS_PER_CYCLE", "6"))            # teams refreshed per scheduler tick (spreads load over the day)
 MATCH_LIGHT_HOURS = float(os.getenv("MATCH_LIGHT_HOURS", "24"))     # lightweight all-pairs matching
 MATCH_PROMISING = float(os.getenv("MATCH_PROMISING", "0.35"))       # light score at or above which a pair is escalated (PLACEHOLDER: calibrate with replay)
-MATCH_DEEP_PER_DAY = int(os.getenv("MATCH_DEEP_PER_DAY", "8"))      # AI deep-dives started per day
-MATCH_DEEP_RECHECK_DAYS = int(os.getenv("MATCH_DEEP_RECHECK_DAYS", "30"))
+MATCH_DEEP_PER_HOUR = int(os.getenv("MATCH_DEEP_PER_HOUR", "8"))    # AI deep-dives started per rolling hour
+MATCH_DEEP_RECHECK_DAYS = int(os.getenv("MATCH_DEEP_RECHECK_DAYS", "14"))  # a pair whose inputs did not change is skipped for this long
+MEDIA_FETCH = os.getenv("MEDIA_FETCH", "1").lower() in ("1", "true", "yes", "on")   # pictures: R-CCS banners, team portraits, company logos
+MEDIA_TEAMS_PER_CYCLE = int(os.getenv("MEDIA_TEAMS_PER_CYCLE", "10"))        # team pages read for portraits per hourly slice
+MEDIA_COMPANIES_PER_CYCLE = int(os.getenv("MEDIA_COMPANIES_PER_CYCLE", "6"))  # company home pages read for logos per hourly slice
+MEDIA_FETCH_PER_CYCLE = int(os.getenv("MEDIA_FETCH_PER_CYCLE", "20"))         # pictures downloaded per hourly slice
+MATCH_DEEP_RETRY_HOURS = float(os.getenv("MATCH_DEEP_RETRY_HOURS", "6"))      # a failed deep-dive is retried after this long
+MATCH_DEEP_CHANGE_GAP_HOURS = float(os.getenv("MATCH_DEEP_CHANGE_GAP_HOURS", "6"))  # a pair is re-dug for a change at most this often
+MATCH_FP_SIGNALS = int(os.getenv("MATCH_FP_SIGNALS", "8"))                # a company change counts when it touches its N strongest signals
+MATCH_FP_ARCH_MIN = float(os.getenv("MATCH_FP_ARCH_MIN", "0.3"))          # a team change counts when it moves an archetype weighted at least this
+MATCH_DEEP_INTERVAL = os.getenv("MATCH_DEEP_INTERVAL", "15 min")        # how often the deep-dive job wakes up (choice, see settings.DEEP_INTERVALS)
+
+
+DEEP_INTERVALS = {"15 min": 0.25, "30 min": 0.5, "1 h": 1.0, "2 h": 2.0, "3 h": 3.0, "6 h": 6.0, "12 h": 12.0, "24 h": 24.0}
+
+
+def deep_interval_hours() -> float:
+    return DEEP_INTERVALS.get(str(MATCH_DEEP_INTERVAL).strip().lower(), 0.25)
 MATCH_TOP_TEAMS = int(os.getenv("MATCH_TOP_TEAMS", "5"))            # light pairs kept per company

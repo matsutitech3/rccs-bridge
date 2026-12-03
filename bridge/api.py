@@ -519,6 +519,35 @@ def org_tree():
     return org.tree()
 
 
+@app.get("/api/media/index")
+def media_index():
+    """Which pictures exist: {team|company|site: {id: {role: {v: version}}}}. The UI asks once and falls back to initials for the rest."""
+    from . import media
+    return media.index()
+
+
+@app.get("/api/media/status")
+def media_status():
+    from . import media
+    return media.status()
+
+
+@app.get("/api/media/{kind}/{oid}/{role}")
+def media_get(kind: str, oid: str, role: str):
+    from fastapi import Response
+
+    from . import media
+    if kind not in media.KINDS:
+        raise HTTPException(404, "no such picture")
+    got = media.get(kind, oid, role)
+    if not got:
+        raise HTTPException(404, "no such picture")
+    data, ctype, _ = got
+    # sandbox + nosniff: even an SVG opened directly cannot run anything
+    return Response(content=data, media_type=ctype, headers={"Cache-Control": "public, max-age=86400", "X-Content-Type-Options": "nosniff",
+                                                             "Content-Security-Policy": "sandbox; default-src 'none'; style-src 'unsafe-inline'"})
+
+
 @app.get("/api/search")
 def search_all(q: str = "", kinds: str = "", k: int = 40, per_kind: int = 8):
     """Full-text search over teams/units, capability cards, research items, companies, needs and news. English and Japanese; adjacent-word AND, relaxed to OR if empty."""

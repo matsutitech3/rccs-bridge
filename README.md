@@ -136,5 +136,7 @@ The company card has a Profile tab fed by `bridge/collectors/companyintel.py` (g
 * **All of R-CCS**: `data/org.yaml` lists 7 divisions and 43 teams/units. Curated cards stay as they are; other teams get a DRAFT card derived from their own page (`origin=page_auto`, needs PI input, never overrides an approved card).
 * **Search** (`/api/search`, header box, `bridge.cli search`): SQLite FTS5 over teams, cards, papers, companies, needs and news; English prefixes and Japanese character pairs; hits carry their last-updated time.
 * **Scheduler** (`bridge/scheduler.py`, run by the worker): persistent jobs with last run/next due, editable in Status; **rate limits** (`bridge/netpolicy.py`, `data/ratelimits.yaml`): per-host gap, daily cap and 429/503 back-off shared by API and worker.
-* **Matchmaking** (`bridge/matchmaker.py`): daily light pass of every real-signal company × every team; promising pairs are deep-dived automatically by the matcher (AI if configured) within a daily budget; nothing contacts anyone, stars/dismissals are the human gate.
+* **Matchmaking** (`bridge/matchmaker.py`): daily light pass of every real-signal company × every team; promising pairs are deep-dived automatically by the matcher (AI if configured) within a rolling hourly budget (default 8/h, every 15 min; pairs whose inputs did not change significantly are skipped for 14 days); nothing contacts anyone, stars/dismissals are the human gate.
 * Commands: `rccs match`, `rccs schedule`. Everything is described in `docs/MANUAL.md`.
+
+* **Pictures** (`bridge/media.py`, hourly `media` job): team principal portraits and figures, company logos, R-CCS banners; fetched under the rate policy, cached in the `media` table, served at `/api/media/...`.

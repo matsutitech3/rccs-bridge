@@ -1,4 +1,4 @@
-# R-CCS Bridge — Operating manual (v0.5.2, 2026-12-03)
+# R-CCS Bridge — Operating manual (v0.5.3, 2026-12-03)
 
 R-CCS Bridge matches R-CCS research assets (capability cards of each team) with industry needs and scores proposals. It runs on this PC in Docker and is used in the browser at **http://127.0.0.1:8080**. Nothing is ever sent to a company or a person; every external-facing output ends at a human decision.
 
@@ -127,7 +127,8 @@ The worker runs these jobs by itself; **Status → Periodic updates** shows each
 | discovery | every 6 h | Company need discovery (EDINET text, OpenAlex, web search). |
 | edinet | every 24 h | New EDINET filings (needs the key). |
 | universe | every 30 days | JPX and EDINET company lists. |
-| match_light / match_deep | every 24 h / 3 h | Matchmaking, see below. |
+| match_light / match_deep | every 24 h / every 15 min | Matchmaking, see below. The deep-dive interval is chosen in Settings → Matchmaking. |
+| media | every 1 h | Pictures: the R-CCS home-page banners and logo, each team principal's portrait, company logos (see *Pictures* below). |
 | reindex | every 1 h | Rebuilds the search index of whatever changed. |
 
 Team and company cards show **updated … ago** (hover for the exact time); the team page lists the time of every source under *Sources → Per-source status*.
@@ -137,10 +138,18 @@ Every request to an outside service passes a shared gate: a minimum gap between 
 
 ### Matchmaking: teams and units × companies
 - **Light pass** (daily, no AI, no network, seconds): every company that has real signals is scored against every team and unit: how much of the company's need profile the team's cards cover, text similarity, scaled by the strength of the company's best evidence. The best 5 teams per company are kept.
-- **Deep-dive** (every 3 h, within a budget of 8 a day): a pair at or above the promising threshold (default 0.35 of 1) that shares at least one problem archetype automatically gets the full match: the AI model you routed to the match tasks (heuristic if none is configured, upgraded automatically later), with proposed topic, quadrant and priority. Pairs are re-dug after 30 days.
+- **Deep-dive** (wakes every 15 minutes, at most **8 an hour**): a pair at or above the promising threshold (default 0.35 of 1) that shares at least one problem archetype automatically gets the full match: the AI model you routed to the match tasks (heuristic if none is configured, upgraded automatically later), with proposed topic, quadrant and priority. Each wake-up starts at most its share of the hourly budget (8 an hour with a 15-minute wake-up = 2 per wake-up); the budget is a rolling hour, so a manual *Deep-dive only* counts against it too. Order of work: pairs never dug, then pairs whose inputs changed, then failed ones, then heuristic digs now upgradable to AI, then pairs older than the refresh interval.
+- **Redundant pairs are skipped for 14 days.** A pair already dug whose inputs have not changed *significantly* is not dug again until 14 days have passed. "Significant" means: the **team** gained, lost, retitled, re-summarised, re-graded or had approved a capability card, or an archetype of weight 0.3 or more appeared or disappeared; the **company** got a different set among its 8 strongest signals (a new strong signal, a dropped or re-graded one; stray weak signals do not count). A significant change re-opens the pair at once, but never more often than every 6 hours (so a pair whose inputs keep flipping does not eat the budget). Re-harvesting a page or a refreshed timestamp is not a change. Pairs dug before v0.5.3 take today's inputs as their baseline and are not re-dug for it. The Matchmaking tab shows the queue ("n waiting · n redundant").
+- **Every one of these numbers is in Settings → Matchmaking**: *Deep-dive job runs every* (15 min, 30 min, 1 h, 2 h, 3 h, 6 h, 12 h, 24 h), *AI deep-dives per hour* (0 pauses them), *Skip an unchanged pair for (days)* (14), *Retry a failed deep-dive after (hours)* (6), *Re-dig a changed pair at most every (hours)* (6), *Company change counts when it touches its N strongest signals* (8), *Team change counts for archetype weights from* (0.3), plus the promising threshold and the teams kept per company. The interval box on Status → Periodic updates for this job writes the same setting (it takes the nearest menu entry).
 - The **Matchmaking** tab shows when the last light pass and deep-dive ran, the promising pairs, and each pair's own times. Star, mark *seen* or *dismiss* a pair: that is the human gate. The same pairs appear in each team's *Matchmaking* tab and each company's *Matching teams* tab.
 - Nothing here contacts a company or a PI. Scores, the threshold and the budget (Settings → Matchmaking) are placeholders until calibrated with replay evidence. Draft-only teams match on page text alone, so treat those pairs as weaker leads.
 - Matchmaking needs companies with **real** signals, which come from the EDINET key (Settings → Company sources) and the company discovery jobs. Until then the tab says no matches yet.
+
+### Pictures
+The front page (**Match** tab) has a banner with the live R-CCS home-page pictures, a few figures, the best matches drawn as a network (teams with their principal's portrait on the left, companies with their logo on the right; line width is the score, blue lines have an AI deep-dive; click a node to open it) and a mosaic of the divisions with their principals. Portraits and logos also appear in the team and company lists and pages and on the matchmaking cards; the team page shows its research figure under *Overview*.
+- Pictures are **not hot-linked**. The hourly *media* job reads the page a picture lives on (R-CCS team pages, company home pages, the R-CCS home page, one request per host gap as always), downloads each picture once (robots.txt honoured, public hosts only, 700 kB cap, content checked to be a real image) and keeps it in the database. Until a picture is there the coloured initial is shown. The banner list is refreshed from the live home page weekly; `data\media_seed.yaml` holds the starting list.
+- What R-CCS team pages offer is the **team principal's portrait** and one research figure; members are listed as text only, so there are no member photos to show. Company logos are taken from the company's own home page (a logo image, else the touch icon, the share image or the favicon), so quality varies; a company without a known official site gets no logo until enrichment finds one.
+- The pictures belong to RIKEN and the companies; they are shown inside this tool only and are never sent anywhere. Switch the whole thing off with Settings → Schedule → *Fetch pictures*; the per-slice counts are there too. **Status → Periodic updates → media** shows the last run; `rccs harvest` is not needed.
 
 ## 7. Matching
 
@@ -167,10 +176,18 @@ Match → choose a need (or write one) → **Run match**. You get the detected p
 | Model drop-down says *Could not list models* | The key or URL is wrong, or the provider has no list endpoint. Check the message under the drop-down; choose **Other…** to type a name. |
 | Local LLM unreachable | Use `http://host.docker.internal:<port>/v1`; start llama-server with `--host 0.0.0.0`. |
 | Status shows a job as *waiting* | A service's daily cap or back-off was reached; nothing is wrong. It resumes by itself (see External services for the time). |
+| No pictures yet | They arrive over the first few hours (10 team pages, 6 company pages, 20 downloads per hour). Press *Run now* on the *media* job in Status; a *waiting* result means a host cap or back-off, nothing is wrong. |
 | Matchmaking tab is empty | No company has real signals yet: set the EDINET key, run *Backfill financials* / discovery, then `rccs match`. |
 | Companies tab is empty | Status → *Download & load JPX + EDINET lists*. |
 
 ## 10. What changed
+
+### v0.5.3
+- **Deep-dive matcher far more frequent**: wakes every 15 minutes (selectable in Settings), up to 8 AI deep-dives per rolling hour (was 8 a day, every 3 h).
+- **Redundancy skip**: a dug pair whose team cards and company signals have not changed significantly is skipped for 14 days; a significant change of either side re-opens it at once (fingerprints stored per pair). Queue shown on the Matchmaking tab.
+- **All deep-dive numbers are settings**: interval, hourly budget, skip days, retry hours, change gap, change sensitivity (Settings → Matchmaking). `MATCH_DEEP_PER_DAY` is replaced by `MATCH_DEEP_PER_HOUR`.
+- **Front page**: new banner (lattice artwork, live figures, R-CCS home-page slideshow), best-match network, organisation mosaic.
+- **Pictures**: team principal portraits and research figures from team pages, company logos from company home pages, R-CCS banners and logo; fetched by the new hourly *media* job, cached in the database, shown across the UI (new settings under Schedule). Members are text-only on R-CCS pages, so only principals have portraits.
 
 ### v0.5.2
 - A periodic job that was running when the worker restarted (for example during `rccs update`) is now marked *interrupted* and re-run at once, instead of showing *running* and being skipped for an hour.

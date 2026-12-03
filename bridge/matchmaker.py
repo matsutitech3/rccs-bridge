@@ -5,19 +5,26 @@ Two stages, each stamped with the time it ran:
          blended with text similarity, scaled by the strength of the company's best evidence. The top few teams per company are kept in `pair_scores`.
   deep   a pair whose light score reaches MATCH_PROMISING, with at least one real shared archetype, is escalated automatically: the normal matcher
          (`matcher.run_match`, with the configured AI model when one is available, heuristic otherwise) is run on the company's most relevant real
-         signal. A daily budget bounds the AI work; a pair is revisited after MATCH_DEEP_RECHECK_DAYS, or once an AI model becomes available.
+         signal. A rolling hourly budget (MATCH_DEEP_PER_HOUR, spread over the wake-ups of the job) bounds the AI work. A pair that was dug and whose
+         inputs (the team's cards, the company's strongest signals) are unchanged is redundant and skipped for MATCH_DEEP_RECHECK_DAYS; a significant
+         change of either side (a different fingerprint), or an AI model becoming available after a heuristic dig, re-opens it at once.
 Nothing here contacts anyone: results are leads for a human to review (`review`: new / seen / starred / dismissed).
 Scores and the promising threshold are placeholders until calibrated with the replay harness.
 """
+import hashlib
 import json
+import math
 import time
-from datetime import datetime
 
 from . import config, db, llm, matcher, store
 from .textutil import BM25
 
 GRADE_W = matcher.GRADE_W
 TEXT_W, COVER_W = 0.35, 0.65
+
+
+def _fp(*parts) -> str:
+    return hashlib.sha1(json.dumps(parts, ensure_ascii=False, default=str).encode()).hexdigest()[:16]
 
 
 def _team_models(con) -> dict[str, dict]:
@@ -31,6 +38,9 @@ def _team_models(con) -> dict[str, dict]:
         m["caps"] += 1
         if c.get("origin", "curated") != "page_auto":
             m["auto_only"] = False
+        m.setdefault("sig", []).append([c.get("id"), c.get("title"), c.get("summary"), c.get("trl"), c.get("status"), c.get("origin")])
+    for m in by.values():  # significant = a card added, removed, retitled, re-summarised, re-graded or re-approved (not a re-harvest timestamp)
+        m["fp"] = _fp(sorted(m.pop("sig"), key=lambda x: str(x[0])), sorted(a for a, w in m["arch"].items() if w >= config.MATCH_FP_ARCH_MIN))
     return by
 
 
@@ -48,6 +58,8 @@ def _company_models(con) -> dict[str, dict]:
         m["needs"].append({"id": n["id"], "w": gw, "arch": json.loads(n["archetypes_json"] or "{}"), "text": f'{n["title"]} {(n["text"] or "")[:500]}'})
     names = {r["id"]: (r["name_ja"] or r["name_en"] or r["id"]) for r in con.execute("SELECT id,name_ja,name_en FROM companies")}
     for cid, m in out.items():
+        top = sorted(m["needs"], key=lambda n: (-n["w"], -n["id"]))[:max(1, config.MATCH_FP_SIGNALS)]  # only the strongest signals count: a stray weak one is not a significant change
+        m["fp"] = _fp([(n["id"], n["w"]) for n in sorted(top, key=lambda n: n["id"])])
         m["name"] = names.get(cid, cid)
         m["text"] = m["name"] + " " + " ".join(n["text"] for n in sorted(m["needs"], key=lambda n: -n["w"])[:8])
     return out
@@ -109,42 +121,66 @@ def light(company_ids: list[str] | None = None, top: int | None = None) -> dict:
     return {"companies": len(comps), "teams": len(tids), "pairs": n_pairs, "promising": n_prom, "seconds": round(db.now() - t0, 2)}
 
 
-def _today_start() -> float:
-    d = datetime.now().replace(hour=0, minute=0, second=0, microsecond=0)
-    return d.timestamp()
+def per_wakeup() -> int:
+    """How many deep-dives one wake-up of the job may start: its share of the hourly budget (8 per hour, every 15 min -> 2)."""
+    return max(1, math.ceil(config.MATCH_DEEP_PER_HOUR * config.deep_interval_hours())) if config.MATCH_DEEP_PER_HOUR > 0 else 0
 
 
-def deep_candidates(limit: int) -> list[dict]:
-    cutoff = db.now() - config.MATCH_DEEP_RECHECK_DAYS * 86400
+def used_last_hour() -> int:
+    with db.db() as con:
+        return con.execute("SELECT COALESCE(SUM(n_pairs),0) FROM match_runs WHERE kind='deep' AND started>=?", (db.now() - 3600,)).fetchone()[0]
+
+
+def deep_candidates(limit: int, stats: dict | None = None) -> list[dict]:
+    """Pairs worth a (re-)dive now, most valuable first. Redundant pairs (dug, inputs unchanged, younger than the refresh interval) are counted in
+    stats['redundant'] and skipped."""
+    now = db.now()
+    cutoff = now - config.MATCH_DEEP_RECHECK_DAYS * 86400
     want_llm = llm.available("match_plan") or llm.available("match_judge")
     with db.db() as con:
+        teams, comps = _team_models(con), _company_models(con)
         rows = db.rows(con, "SELECT * FROM pair_scores WHERE promising=1 AND best_need_id IS NOT NULL ORDER BY light_score DESC")
-    out = []
+    ranked, baseline = [], []
+    st = stats if stats is not None else {}
+    st.update(redundant=0, changed=0, fresh=0, stale=0, retry=0, upgrade=0)
     for r in rows:
         d = json.loads(r["deep_detail"] or "{}") if r["deep_detail"] and str(r["deep_detail"]).startswith("{") else {}
+        fp = _fp(teams.get(r["team_id"], {}).get("fp"), comps.get(r["company_id"], {}).get("fp"))
+        r["_fp"] = fp
         if r["deep_at"] is None:
-            out.append(r)
-        elif r["deep_status"] == "error" and db.now() - r["deep_at"] > 86400:
-            out.append(r)
+            ranked.append((0, r)); st["fresh"] += 1; continue
+        if r["deep_status"] == "error":
+            if now - r["deep_at"] > config.MATCH_DEEP_RETRY_HOURS * 3600:
+                ranked.append((2, r)); st["retry"] += 1
+            continue
+        if r.get("deep_fp") is None:  # dug before fingerprints existed: take today's inputs as the baseline instead of re-digging everything
+            baseline.append((fp, r["company_id"], r["team_id"]))
+            r["deep_fp"] = fp
+        if r["deep_fp"] != fp and now - r["deep_at"] > config.MATCH_DEEP_CHANGE_GAP_HOURS * 3600:
+            ranked.append((1, r)); st["changed"] += 1
+        elif want_llm and d.get("mode") == "heuristic":
+            ranked.append((3, r)); st["upgrade"] += 1
         elif r["deep_at"] < cutoff:
-            out.append(r)
-        elif want_llm and d.get("mode") == "heuristic":  # an AI model is available now: upgrade the earlier heuristic dig
-            out.append(r)
-        if len(out) >= limit:
-            break
-    return out
+            ranked.append((4, r)); st["stale"] += 1
+        else:
+            st["redundant"] += 1
+    if baseline:
+        with db.db() as con:
+            con.executemany("UPDATE pair_scores SET deep_fp=? WHERE company_id=? AND team_id=? AND deep_fp IS NULL", baseline)
+    ranked.sort(key=lambda x: (x[0], -x[1]["light_score"]))
+    return [r for _, r in ranked[:limit]]
 
 
 def deep(limit: int | None = None, use_llm: bool | None = None) -> dict:
-    """Escalate promising pairs to the full matcher (AI when available), within the daily budget."""
+    """Escalate promising pairs to the full matcher (AI when available), within the rolling hourly budget."""
     t0 = db.now()
-    with db.db() as con:
-        used = con.execute("SELECT COUNT(*) FROM pair_scores WHERE deep_at>=?", (_today_start(),)).fetchone()[0]
-    left = max(0, config.MATCH_DEEP_PER_DAY - used)
+    used = used_last_hour()
+    left = max(0, config.MATCH_DEEP_PER_HOUR - used)
     n = min(left, limit) if limit else left
+    stats: dict = {}
     done = errors = 0
     notes: list[str] = []
-    for r in deep_candidates(n) if n > 0 else []:
+    for r in deep_candidates(n, stats) if n > 0 else []:
         try:
             res = matcher.run_match(need_id=r["best_need_id"], use_llm=use_llm)
             rank = next((x["rank"] for x in res["ranking"] if x["team_id"] == r["team_id"]), None)
@@ -152,8 +188,8 @@ def deep(limit: int | None = None, use_llm: bool | None = None) -> dict:
             detail = {"mode": res["mode"], "quadrant": res["quadrant"], "priority": res["priority"], "team_rank": rank, "in_composition": in_comp,
                       "topic": (res.get("proposal") or {}).get("topic", ""), "warnings": res.get("warnings", [])[:3]}
             with db.db() as con:
-                con.execute("UPDATE pair_scores SET deep_status='done', deep_match_id=?, deep_at=?, deep_score=?, deep_detail=? WHERE company_id=? AND team_id=?",
-                            (res["match_id"], db.now(), res["priority"], json.dumps(detail, ensure_ascii=False), r["company_id"], r["team_id"]))
+                con.execute("UPDATE pair_scores SET deep_status='done', deep_match_id=?, deep_at=?, deep_score=?, deep_detail=?, deep_fp=? WHERE company_id=? AND team_id=?",
+                            (res["match_id"], db.now(), res["priority"], json.dumps(detail, ensure_ascii=False), r["_fp"], r["company_id"], r["team_id"]))
             done += 1
         except Exception as e:  # one failing pair never stops the cycle; it is retried after a day
             errors += 1
@@ -164,8 +200,14 @@ def deep(limit: int | None = None, use_llm: bool | None = None) -> dict:
     with db.db() as con:
         nprom = con.execute("SELECT COUNT(*) FROM pair_scores WHERE promising=1").fetchone()[0]
         con.execute("INSERT INTO match_runs(kind,started,finished,status,n_pairs,n_promising,n_deep,detail) VALUES('deep',?,?,?,?,?,?,?)",
-                    (t0, db.now(), "ok" if not errors else ("partial" if done else "failed"), done + errors, nprom, done, "; ".join(notes)[:900]))
-    return {"deep_done": done, "errors": errors, "budget_left_today": max(0, left - done - errors), "notes": notes[:5]}
+                    (t0, db.now(), "ok" if not errors else ("partial" if done else "failed"), done + errors, nprom, done, (f'redundant {stats.get("redundant", 0)}, changed {stats.get("changed", 0)}; ' + "; ".join(notes))[:900]))
+    return {"deep_done": done, "errors": errors, "budget_left_hour": max(0, left - done - errors), "redundant": stats.get("redundant", 0), "notes": notes[:5]}
+
+
+def _queue_stats() -> dict:
+    st: dict = {}
+    deep_candidates(10**6, st)
+    return st
 
 
 def run_cycle(light_first: bool = True) -> dict:
@@ -214,9 +256,9 @@ def status() -> dict:
     with db.db() as con:
         last = {k: db.rows(con, "SELECT * FROM match_runs WHERE kind=? ORDER BY id DESC LIMIT 1", (k,)) for k in ("light", "deep")}
         n = con.execute("SELECT COUNT(*) a, SUM(promising) p, SUM(deep_status='done') d, SUM(deep_status='error') e, COUNT(DISTINCT company_id) c, COUNT(DISTINCT team_id) t FROM pair_scores").fetchone()
-        used = con.execute("SELECT COUNT(*) FROM pair_scores WHERE deep_at>=?", (_today_start(),)).fetchone()[0]
         recent = db.rows(con, "SELECT * FROM match_runs ORDER BY id DESC LIMIT 12")
     return {"last_light": last["light"][0] if last["light"] else None, "last_deep": last["deep"][0] if last["deep"] else None,
             "pairs": n["a"] or 0, "promising": n["p"] or 0, "deep_done": n["d"] or 0, "deep_errors": n["e"] or 0, "companies": n["c"] or 0, "teams": n["t"] or 0,
-            "deep_today": used, "deep_budget": config.MATCH_DEEP_PER_DAY, "threshold": config.MATCH_PROMISING, "ai_available": bool(llm.available("match_plan") or llm.available("match_judge")),
+            "deep_hour": used_last_hour(), "deep_budget": config.MATCH_DEEP_PER_HOUR, "deep_interval": config.MATCH_DEEP_INTERVAL,
+            "deep_refresh_days": config.MATCH_DEEP_RECHECK_DAYS, "deep_queue": _queue_stats(), "threshold": config.MATCH_PROMISING, "ai_available": bool(llm.available("match_plan") or llm.available("match_judge")),
             "recent_runs": recent}

@@ -215,12 +215,12 @@ def test_matchmaking_light_deep_review_and_budget(monkeypatch):
     monkeypatch.setattr(config, "MATCH_PROMISING", 0.0)
     matchmaker.light()
     assert matchmaker.pairs(company="JP-8101", promising=True)
-    monkeypatch.setattr(config, "MATCH_DEEP_PER_DAY", 1)
+    monkeypatch.setattr(config, "MATCH_DEEP_PER_HOUR", 1)
     d = matchmaker.deep()
     assert d["deep_done"] + d["errors"] <= 1
     done = matchmaker.pairs(company="JP-8101", promising=True)
     assert any(p["deep"] and p["deep_at"] for p in done)
-    d2 = matchmaker.deep()                                                # budget for today is used up
+    d2 = matchmaker.deep()                                                # the hourly budget is used up
     assert d2["deep_done"] == 0 and d2["errors"] == 0
     p = done[0]
     assert matchmaker.set_review(p["company_id"], p["team_id"], "starred")
@@ -228,7 +228,107 @@ def test_matchmaking_light_deep_review_and_budget(monkeypatch):
     with pytest.raises(ValueError):
         matchmaker.set_review(p["company_id"], p["team_id"], "bogus")
     st = matchmaker.status()
-    assert st["last_light"] and st["last_deep"] and st["deep_budget"] == 1 and st["pairs"] > 0
+    assert st["last_light"] and st["last_deep"] and st["deep_budget"] == 1 and st["deep_hour"] >= 1 and st["pairs"] > 0
+
+
+def test_deep_redundancy_skip_and_significant_change(monkeypatch):
+    with db.db() as con:
+        con.execute("DELETE FROM pair_scores"); con.execute("DELETE FROM match_runs")
+    _seed_company_with_need("JP-8103", "81030", "再掘株式会社", "Cloud-resolving weather and climate simulation on supercomputers for disaster prediction and heavy rainfall forecasting")
+    monkeypatch.setattr(config, "MATCH_PROMISING", 0.0)
+    monkeypatch.setattr(config, "MATCH_DEEP_PER_HOUR", 50)
+    matchmaker.light(["JP-8103"])
+    first = matchmaker.deep()
+    assert first["deep_done"] >= 1, first
+    n_first = first["deep_done"]
+    with db.db() as con:
+        con.execute("DELETE FROM match_runs")                                # pretend an hour has passed: budget is not what stops the second run
+    again = matchmaker.deep()
+    assert again["deep_done"] == 0 and again["redundant"] >= n_first      # redundant: dug, inputs unchanged
+    assert matchmaker.status()["deep_queue"]["redundant"] >= n_first
+    # a harmless re-write of timestamps is not a significant change
+    with db.db() as con:
+        con.execute("UPDATE capabilities SET updated_at=updated_at+1 WHERE 1=1") if "updated_at" in [r[1] for r in con.execute("PRAGMA table_info(capabilities)")] else None
+        con.execute("UPDATE pair_scores SET deep_at=deep_at-7*3600")        # old enough that a change would be acted on
+    assert matchmaker.deep()["deep_done"] == 0
+    # a significant change to the company (a new strong signal) re-opens its pairs at once
+    with db.db() as con:
+        store.add_need(con, source="ir", company="再掘株式会社", title="New large simulation programme", text="Cloud-resolving weather and climate simulation capacity expansion for heavy rainfall forecasting",
+                       company_id="JP-8103", grade="A", kind="ir", published="2026-12-01")
+    with db.db() as con:
+        con.execute("DELETE FROM match_runs")
+    third = matchmaker.deep()
+    assert third["deep_done"] >= 1
+    # ... and unchanged pairs are refreshed after the refresh interval
+    with db.db() as con:
+        con.execute("DELETE FROM match_runs")
+        con.execute("UPDATE pair_scores SET deep_at=? WHERE company_id='JP-8103'", (db.now() - 15 * 86400,))
+    monkeypatch.setattr(config, "MATCH_DEEP_RECHECK_DAYS", 14)
+    assert matchmaker.deep()["deep_done"] >= 1
+    # a legacy dug pair without a fingerprint is baselined, not re-dug
+    with db.db() as con:
+        con.execute("DELETE FROM match_runs"); con.execute("UPDATE pair_scores SET deep_fp=NULL WHERE company_id='JP-8103'")
+    assert matchmaker.deep()["deep_done"] == 0
+
+
+def test_deep_team_change_and_per_wakeup(monkeypatch):
+    monkeypatch.setattr(config, "MATCH_DEEP_PER_HOUR", 8)
+    monkeypatch.setattr(config, "MATCH_DEEP_INTERVAL", "15 min")
+    assert matchmaker.per_wakeup() == 2
+    monkeypatch.setattr(config, "MATCH_DEEP_INTERVAL", "1 h")
+    assert matchmaker.per_wakeup() == 8
+    monkeypatch.setattr(config, "MATCH_DEEP_PER_HOUR", 0)
+    assert matchmaker.per_wakeup() == 0
+    with db.db() as con:
+        m1 = matchmaker._team_models(con)
+        tid = next(iter(m1))
+        con.execute("UPDATE capabilities SET summary=summary||' Extended with a new accelerator backend.' WHERE team_id=?", (tid,))
+        m2 = matchmaker._team_models(con)
+    assert m1[tid]["fp"] != m2[tid]["fp"]
+    assert all(m1[t]["fp"] == m2[t]["fp"] for t in m1 if t != tid)
+
+
+def test_deep_interval_selectable_in_settings(monkeypatch):
+    from bridge import settings
+    f = settings.BY_KEY["MATCH_DEEP_INTERVAL"]
+    assert f["kind"] == "choice" and "15 min" in f["choices"] and "24 h" in f["choices"]
+    settings.save({"MATCH_DEEP_INTERVAL": "30 min"})
+    assert config.deep_interval_hours() == 0.5
+    row = next(j for j in scheduler.status() if j["job"] == "match_deep")
+    assert row["interval_hours"] == 0.5
+    with pytest.raises(ValueError):
+        settings.save({"MATCH_DEEP_INTERVAL": "7 min"})
+    scheduler.configure("match_deep", interval_hours=2.1)                   # the Schedule tab maps to the nearest menu entry
+    assert config.MATCH_DEEP_INTERVAL == "2 h"
+    settings.save({"MATCH_DEEP_INTERVAL": ""})
+    assert config.deep_interval_hours() == 0.25 and scheduler.JOBS["match_deep"][1] == 0.25
+
+
+def test_deep_numbers_all_in_settings(monkeypatch):
+    from bridge import settings
+    keys = ["MATCH_DEEP_INTERVAL", "MATCH_DEEP_PER_HOUR", "MATCH_DEEP_RECHECK_DAYS", "MATCH_DEEP_RETRY_HOURS", "MATCH_DEEP_CHANGE_GAP_HOURS", "MATCH_FP_SIGNALS", "MATCH_FP_ARCH_MIN"]
+    assert all(k in settings.BY_KEY and settings.BY_KEY[k]["group"] == "Matchmaking" for k in keys)
+    settings.save({"MATCH_FP_SIGNALS": "2", "MATCH_DEEP_CHANGE_GAP_HOURS": "48", "MATCH_DEEP_PER_HOUR": "12"})
+    try:
+        assert config.MATCH_FP_SIGNALS == 2 and config.MATCH_DEEP_CHANGE_GAP_HOURS == 48 and config.MATCH_DEEP_PER_HOUR == 12
+        with pytest.raises(ValueError):
+            settings.save({"MATCH_DEEP_PER_HOUR": "many"})
+        # the change gap is honoured: a changed pair dug an hour ago is left alone when the gap is 48 h
+        with db.db() as con:
+            con.execute("DELETE FROM pair_scores"); con.execute("DELETE FROM match_runs")
+        _seed_company_with_need("JP-8104", "81040", "間隔株式会社", "Cloud-resolving weather and climate simulation on supercomputers for disaster prediction and heavy rainfall forecasting")
+        monkeypatch.setattr(config, "MATCH_PROMISING", 0.0)
+        matchmaker.light(["JP-8104"])
+        assert matchmaker.deep()["deep_done"] >= 1
+        with db.db() as con:
+            con.execute("UPDATE pair_scores SET deep_fp='stale', deep_at=deep_at-3600"); con.execute("DELETE FROM match_runs")
+        assert matchmaker.deep()["deep_done"] == 0
+        settings.save({"MATCH_DEEP_CHANGE_GAP_HOURS": "0.5"})
+        with db.db() as con:
+            con.execute("DELETE FROM match_runs")
+        assert matchmaker.deep()["deep_done"] >= 1
+    finally:
+        settings.save({"MATCH_FP_SIGNALS": "", "MATCH_DEEP_CHANGE_GAP_HOURS": "", "MATCH_DEEP_PER_HOUR": ""})
 
 
 def test_matchmaking_ignores_synthetic_only_companies():

@@ -1,0 +1,9 @@
+# Pictures from the public R-CCS home page, used for the front-page banner. They are fetched once by the worker (robots.txt and rate limits respected),
+# cached in the database and refreshed weekly from the live home page; this list is only the starting point and the fallback.
+home: https://www.r-ccs.riken.jp/en/
+site:
+  - {role: logo,  label: "RIKEN R-CCS",  url: "https://www.r-ccs.riken.jp/en/assets/img/common/logo.png"}
+  - {role: hero1, label: "FugakuNEXT development launched by RIKEN, Fujitsu and NVIDIA", url: "https://www.r-ccs.riken.jp/en/assets/img/top/pict_mv_slider_250822FugakuNEXTdevelopment_pc-en.jpg"}
+  - {role: hero2, label: "RIKEN Launches First Version of Virtual Fugaku",              url: "https://www.r-ccs.riken.jp/en/assets/img/top/pict_mv_slider_virtualFugaku-en-pc.jpg"}
+  - {role: hero3, label: "Supercomputer Fugaku First-Touch Option",                     url: "https://www.r-ccs.riken.jp/en/assets/img/top/pict_mv_slider_FugakuFirsttouchOption-pc-en.jpg"}
+  - {role: hero4, label: "Initiatives Using Generative AI to Support Research and Supercomputer Users", url: "https://www.r-ccs.riken.jp/top/pict_mv_slider_2026-03_reportnavi-pc-en.png"}

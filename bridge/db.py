@@ -111,6 +111,11 @@ CREATE TABLE IF NOT EXISTS match_runs(
   id INTEGER PRIMARY KEY AUTOINCREMENT, kind TEXT, started REAL, finished REAL, status TEXT, n_companies INTEGER DEFAULT 0, n_teams INTEGER DEFAULT 0,
   n_pairs INTEGER DEFAULT 0, n_promising INTEGER DEFAULT 0, n_deep INTEGER DEFAULT 0, detail TEXT
 );
+CREATE TABLE IF NOT EXISTS media(
+  owner_kind TEXT NOT NULL, owner_id TEXT NOT NULL, role TEXT NOT NULL, src_url TEXT, page_url TEXT, label TEXT, alts_json TEXT, content_type TEXT, data BLOB,
+  bytes INTEGER DEFAULT 0, status TEXT DEFAULT 'new', detail TEXT, found_at REAL, fetched_at REAL, PRIMARY KEY(owner_kind, owner_id, role)
+);
+CREATE TABLE IF NOT EXISTS media_checks(owner_kind TEXT NOT NULL, owner_id TEXT NOT NULL, checked_at REAL, status TEXT, detail TEXT, PRIMARY KEY(owner_kind, owner_id));
 CREATE VIRTUAL TABLE IF NOT EXISTS search_idx USING fts5(
   kind UNINDEXED, ref UNINDEXED, title UNINDEXED, body UNINDEXED, url UNINDEXED, stamp UNINDEXED, tok, tokenize='unicode61'
 );
@@ -150,6 +155,7 @@ EVIDENCE_EXTRA_COLUMNS = {"abstract": "TEXT", "venue": "TEXT", "doi": "TEXT", "s
 
 
 TEAMS_EXTRA_COLUMNS = {"kind": "TEXT DEFAULT 'team'", "division_id": "TEXT", "sub_en": "TEXT", "org_seen": "REAL"}
+PAIR_EXTRA_COLUMNS = {"deep_fp": "TEXT"}
 CAP_EXTRA_COLUMNS = {"origin": "TEXT DEFAULT 'curated'", "source_url": "TEXT", "page_hash": "TEXT"}
 
 
@@ -162,6 +168,10 @@ def _migrate(con) -> None:
     for col, typ in CAP_EXTRA_COLUMNS.items():
         if col not in have:
             con.execute(f"ALTER TABLE capabilities ADD COLUMN {col} {typ}")
+    have = {r[1] for r in con.execute("PRAGMA table_info(pair_scores)")}
+    for col, typ in PAIR_EXTRA_COLUMNS.items():
+        if col not in have:
+            con.execute(f"ALTER TABLE pair_scores ADD COLUMN {col} {typ}")
     have = {r[1] for r in con.execute("PRAGMA table_info(needs)")}
     for col, typ in NEEDS_EXTRA_COLUMNS.items():
         if col not in have:

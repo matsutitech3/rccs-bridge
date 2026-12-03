@@ -16,7 +16,13 @@ const tag=(t,c='')=>h('span',{class:'tag '+c},t);
 const gradeBadge=g=>h('span',{class:'g g'+(g||'-'),title:{A:'A: direct company inquiry/meeting',B:'B: company-stated challenge (IR)',C:'C: indirect (R&D direction, patents, publications)',D:'D: web/news/manual',E:'E: synthesized hypothesis, not evidence'}[g]||''},g||'–');
 const bar=v=>h('span',{class:'bar'},h('i',{style:'width:'+Math.max(0,Math.min(100,v))+'%'}));
 const hue=s=>{let x=0;for(const c of String(s||'?'))x=(x*31+c.codePointAt(0))%360;return x};
-const avatar=(name,key)=>h('div',{class:'av',style:`background:hsl(${hue(key||name)} 55% 42%)`},[...String(name||'?').replace(/^[\s株式会社()（）]+/,'')][0]||'?');
+/* pictures (R-CCS banners, team portraits, company logos) are cached by the worker; MEDIA says which exist, everything else falls back to the initial */
+let MEDIA={team:{},company:{},site:{}};async function loadMedia(){try{MEDIA=await api('/api/media/index')}catch(e){}}
+const mediaRole=kind=>kind==='team'?'portrait':'logo';
+const mediaUrl=(kind,id,role)=>{const m=MEDIA[kind]&&MEDIA[kind][id]&&MEDIA[kind][id][role];return m?`/api/media/${kind}/${encodeURIComponent(id)}/${role}?v=${m.v}`:null};
+const initialOf=name=>[...String(name||'?').replace(/^[\s株式会社()（）]+/,'')][0]||'?';
+const avatar=(name,key,kind)=>{const u=kind&&mediaUrl(kind,key,mediaRole(kind)),el=h('div',{class:'av'+(u?' img '+mediaRole(kind):''),style:`background:hsl(${hue(key||name)} 55% 42%)`},initialOf(name));
+ if(u){const im=h('img',{src:u,alt:'',loading:'lazy'});im.addEventListener('error',()=>{im.remove();el.className='av';el.textContent=initialOf(name)});el.textContent='';el.append(im)}return el};
 const mdash=(...a)=>a.filter(Boolean).join(' · ');
 const debounce=(f,ms=250)=>{let t;return(...a)=>{clearTimeout(t);t=setTimeout(()=>f(...a),ms)}};
 const skeleton=n=>Array.from({length:n},()=>h('div',{class:'skel'}));
@@ -69,7 +75,7 @@ async function chips(){try{health=await api('/api/health')}catch(e){return}const
   need.length?h('span',{class:'chip alert',title:'Open Settings',onclick:()=>go('settings')},'⚠ missing: '+need.join(', ')):null].filter(Boolean))}
 async function render(){const m=$('#main');nav();m.replaceChildren(...skeleton(2));try{const el=h('div');await VIEWS[cur](el);m.replaceChildren(...el.childNodes)}catch(e){m.replaceChildren(h('div',{class:'card err'},String(e)))}window.scrollTo(0,0)}
 async function boot(){parseHash();addEventListener('hashchange',()=>{parseHash();render()});addEventListener('keydown',e=>{if(e.key==='/'&&!/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)){const q=document.querySelector('input.q');if(q){e.preventDefault();q.focus()}}});
- await Promise.all([chips(),loadArch()]);if(typeof headerSearch==='function')headerSearch();render()}
+ await Promise.all([chips(),loadArch(),loadMedia()]);if(typeof headerSearch==='function')headerSearch();render()}
 /* ---- Ask AI panel (used on companies, teams, matches): the person sees and edits exactly what will be sent ---- */
 
 /* Model picker: a <select> fed by the provider's own model list (name, context size, release date, price shown underneath). */
