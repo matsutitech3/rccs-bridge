@@ -9,10 +9,10 @@ function barPct(a){if(a.state==='done')return 100;if(a.state==='failed')return M
  const t=Date.now()/1000+CLOCK_SKEW,from=a.pct||0,to=a.pct_to??from,exp=a.expected_s||0;
  if(!(to>from)||!exp)return from;const f=Math.min(0.97,Math.max(0,(t-(a.step_started||t))/exp));return from+(to-from)*f}
 function progressView(a){
- const fill=h('div',{class:'pfill'}),bar=h('div',{class:'pbar'+(a.total||a.expected_s?'':' indet')},fill),
+ const fill=h('div',{class:'pfill'}),bar=h('div',{class:'pbar'},fill),
   title=h('div',{class:'ptitle'}),sub=h('div',{class:'psub small mute'});
  const root=h('div',{class:'pview'},title,bar,sub);
- root.paint=a=>{const pct=barPct(a);fill.style.width=(a.state==='running'&&!(a.total||a.expected_s)?35:pct)+'%';root.className='pview '+a.state+(a.stalled?' stalled':'');
+ root.paint=a=>{const pct=barPct(a),indet=a.state==='running'&&!(a.total||a.expected_s);bar.classList.toggle('indet',indet);fill.style.width=(indet?35:pct)+'%';root.className='pview '+a.state+(a.stalled?' stalled':'');
   const nm=a.total?` (${a.done||0} of ${a.total})`:'';
   title.replaceChildren(h('span',{class:'pstate'},a.state==='done'?'✓':a.state==='failed'?'✗':'⏳'),' ',a.label||a.id,nm);
   const bits=[];
@@ -42,10 +42,10 @@ async function pollActivity(){let busy=false;
  try{const d=await api('/api/activity?recent=90');CLOCK_SKEW=d.now-Date.now()/1000;ACT.items=d.items;busy=d.items.some(x=>x.state==='running');drawActivity()}catch(e){}
  ACT.timer=setTimeout(pollActivity,busy?1500:6000)}
 function drawActivity(){let box=document.getElementById('activity');if(!box){box=h('div',{id:'activity'});document.body.append(box)}
- const items=ACT.items.filter(x=>x.state==='running'||!ACT.dismissed.has(x.id+':'+x.finished));
+ const nowS=Date.now()/1000+CLOCK_SKEW,items=ACT.items.filter(x=>x.state==='running'||(!ACT.dismissed.has(x.id+':'+x.finished)&&nowS-(x.finished||0)<(x.state==='failed'?25:4)));
  if(!items.length){box.style.display='none';return}box.style.display='';
  const run=items.filter(x=>x.state==='running').length;
  box.replaceChildren(h('div',{class:'ahead',onclick:()=>{ACT.open=!ACT.open;drawActivity()}},h('b',{},run?'Running in the background: '+run:'Background activity'),h('span',{class:'mute small'},ACT.open?' ▾':' ▴')),
   ACT.open?h('div',{class:'abody'},items.map(a=>{const v=progressView(a);if(a.state!=='running')v.append(h('button',{class:'ghost small',onclick:()=>{ACT.dismissed.add(a.id+':'+a.finished);drawActivity()}},'dismiss'));return v})):null)}
-setInterval(()=>{document.querySelectorAll('#activity .pview').length&&ACT.items.some(x=>x.state==='running')&&drawActivity()},1000);
+setInterval(()=>{if(ACT.items.length)drawActivity()},1000);
 addEventListener('load',()=>setTimeout(pollActivity,800));

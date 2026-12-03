@@ -5,6 +5,7 @@ Two modes:
   llm        topic / plan / judge scores written by the configured model; heuristics are still computed and kept.
 Weights and thresholds are PLACEHOLDERS to be calibrated with the replay harness (bridge replay).
 """
+import functools
 import json
 import math
 import time
@@ -18,12 +19,24 @@ GATE_MIN_COVERAGE = 0.25
 
 
 # ---------------------------------------------------------------- capability side
-def _cap_weights(c: dict) -> dict[str, float]:
-    w = {a: 1.0 for a in c["archetypes"]}
-    text = f'{c["title"]} {c["summary"]} {c.get("title_ja","")} {c.get("summary_ja","")}'
+@functools.lru_cache(maxsize=512)
+def _cap_weights_cached(text: str, declared: tuple) -> tuple:
+    w = {a: 1.0 for a in declared}
     for a, s in archetypes.tag(text).items():
         w.setdefault(a, round(0.6 * s, 3))
-    return w
+    return tuple(w.items())
+
+
+def _cap_weights(c: dict) -> dict[str, float]:
+    """A card's archetype weights: declared ones 1.0, keyword-tagged ones 0.6 x score. Cached per card text: tagging 52 cards cost 0.3 s per call, which made
+    the Prospects page (one call per company) take 14-50 s on a real database."""
+    text = f'{c["title"]} {c["summary"]} {c.get("title_ja","")} {c.get("summary_ja","")}'
+    return dict(_cap_weights_cached(text, tuple(c["archetypes"])))
+
+
+@functools.lru_cache(maxsize=4)
+def _bm25_for(texts: tuple) -> BM25:
+    return BM25(list(texts))
 
 
 def _age_months(c: dict) -> float | None:
@@ -52,7 +65,7 @@ def _cap_text(c: dict) -> str:
 
 # ---------------------------------------------------------------- retrieval + fit
 def rank_capabilities(need_text: str, need_arch: dict[str, float], caps: list[dict], use_archetypes: bool = True) -> list[dict]:
-    bm = BM25([_cap_text(c) for c in caps])
+    bm = _bm25_for(tuple(_cap_text(c) for c in caps))
     text_sim = bm.normalized(need_text)
     total_need = sum(need_arch.values()) or 1.0
     out = []

@@ -1,4 +1,4 @@
-# R-CCS Bridge — Operating manual (v0.5.8, 2026-12-03)
+# R-CCS Bridge — Operating manual (v0.5.9, 2026-12-03)
 
 R-CCS Bridge matches R-CCS research assets (capability cards of each team) with industry needs and scores proposals. It runs on this PC in Docker and is used in the browser at **http://127.0.0.1:8080**. Nothing is ever sent to a company or a person; every external-facing output ends at a human decision.
 
@@ -196,6 +196,10 @@ Match → choose a need (or write one) → **Run match**. You get the detected p
 | Companies tab is empty | Status → *Download & load JPX + EDINET lists*. |
 
 ## 10. What changed
+
+### v0.5.9
+- **Fix**: the **Prospects** tab (and every match) was very slow on a real database: each of the 52 capability cards was re-tagged by regular expressions for every company, so the page took 14 s (50 s with *include hypothesis-only companies*) and looked dead. Tags and keyword patterns are now cached and the capability index is built once: the same page is about 30 times faster, and so are AI matches and the light matchmaking pass.
+- **Fix**: finished progress bars kept sliding (the "unknown length" animation was not switched off when a run ended). A finished bar now stops at 100% (green) and leaves the floating panel after 4 seconds (errors after 25 s, or *dismiss*); embedded bars disappear 5 seconds after the run (errors after 20 s).
 
 ### v0.5.8
 - **Progress bars for all background work**: new `activity` board shared by the web service and the worker; `GET /api/activity` and `/api/activity/{id}`; bottom-left panel plus inline bars for the AI match buttons. Background runs (top 5, best pairs, deep-dive cycle, news, pictures, teams, companies...) show pair/company counts and the current step.

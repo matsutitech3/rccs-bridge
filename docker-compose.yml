@@ -2,7 +2,7 @@ name: rccs-bridge
 
 x-bridge: &bridge
   build: .
-  image: rccs-bridge:0.5.8
+  image: rccs-bridge:0.5.9
   env_file:
     - path: .env
       required: false

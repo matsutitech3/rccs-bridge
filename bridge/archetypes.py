@@ -19,10 +19,19 @@ def reload() -> None:
     load.cache_clear()
 
 
-def _hit(kw: str, text: str) -> bool:
+@functools.lru_cache(maxsize=8192)
+def _compiled(kw: str):
+    """The normalised keyword and, for an ASCII keyword, its compiled word-boundary pattern (compiled once: v0.5.8, was recompiled per call)."""
     kw = normalize(kw)
-    if re.fullmatch(r"[a-z0-9 \-\+\.]+", kw):  # ASCII keyword: word-boundary match
-        return re.search(r"(?<![a-z0-9])" + re.escape(kw) + r"(?![a-z0-9])", text) is not None
+    if re.fullmatch(r"[a-z0-9 \-\+\.]+", kw):
+        return kw, re.compile(r"(?<![a-z0-9])" + re.escape(kw) + r"(?![a-z0-9])")
+    return kw, None
+
+
+def _hit(kw: str, text: str) -> bool:
+    kw, pat = _compiled(kw)
+    if pat is not None:  # ASCII keyword: word-boundary match
+        return pat.search(text) is not None
     return kw in text  # Japanese keyword: substring
 
 
