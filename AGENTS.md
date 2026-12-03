@@ -54,3 +54,6 @@ Weights and thresholds in `matcher.py`/`config.py` are placeholders: change them
 ## v0.5.9 additions
 * Per-card archetype weights and keyword patterns are cached (`matcher._cap_weights_cached`, `archetypes._compiled`, `matcher._bm25_for`); never re-tag capability cards inside a per-company loop. Any new page that loops over all companies needs a timing test with a few hundred companies.
 * Progress bars: the sliding (indeterminate) animation is only for `state=running` without a total/expected time.
+
+## v0.5.10 additions
+* One UI poller (`views-g.js` `ACT`): never start a polling loop per action; subscribe with `watchActivity()`. `jobs.start` creates the activity row before the thread starts. `matchmaker.run_for` deep on a company with no pairs fetches its data (`discovery.fetch_company`), then `light(..., hypotheses=True)` (only for a company asked about by name; scheduled passes never use synthetic needs) and labels the pair `hypothesis_only`.

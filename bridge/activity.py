@@ -190,6 +190,29 @@ def track(aid: str, label: str, *, total: int | None = None, kind: str = "job", 
         _local.aid = None
 
 
+@contextmanager
+def adopt(aid: str):
+    """Like track() for an item that was already created with begin() by the caller (jobs.start creates it before the thread starts, so a client
+    polling right after the request never sees 'no such activity')."""
+    _local.aid = aid
+    try:
+        yield aid
+    except BaseException as e:
+        try:
+            end(aid, error=f"{type(e).__name__}: {e}")
+        except Exception:
+            pass
+        raise
+    else:
+        try:
+            if _state(aid) == "running":
+                end(aid)
+        except Exception:
+            pass
+    finally:
+        _local.aid = None
+
+
 def finish(result=None) -> None:
     """Record the result of the current item (shown in the UI when it completes)."""
     aid = current()

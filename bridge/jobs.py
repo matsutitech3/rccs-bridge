@@ -21,13 +21,18 @@ def start(name: str, fn, *args, label: str = "", total: int | None = None, **kw)
         _jobs[name] = job
 
     aid = name  # the progress board (activity table) uses the job name as its id; scheduler jobs track themselves under "job:<name>"
+    if not name.startswith("job:"):
+        try:
+            activity.begin(aid, label or name, total=total)  # created before the thread starts: a poll right after the request must find it
+        except Exception:
+            pass
 
     def run():
         try:
             if name.startswith("job:"):
                 job["result"] = fn(*args, **kw)
             else:
-                with activity.track(aid, label or name, total=total):
+                with activity.adopt(aid):
                     job["result"] = fn(*args, **kw)
                     activity.finish(job["result"])
             job["state"] = "done"

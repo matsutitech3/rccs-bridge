@@ -1,4 +1,4 @@
-# R-CCS Bridge — Operating manual (v0.5.9, 2026-12-03)
+# R-CCS Bridge — Operating manual (v0.5.10, 2026-12-03)
 
 R-CCS Bridge matches R-CCS research assets (capability cards of each team) with industry needs and scores proposals. It runs on this PC in Docker and is used in the browser at **http://127.0.0.1:8080**. Nothing is ever sent to a company or a person; every external-facing output ends at a human decision.
 
@@ -196,6 +196,12 @@ Match → choose a need (or write one) → **Run match**. You get the detected p
 | Companies tab is empty | Status → *Download & load JPX + EDINET lists*. |
 
 ## 10. What changed
+
+### v0.5.10
+- **Fix**: after a dozen actions the progress bars froze or showed only a sliding animation without text. Every click had started another polling loop in the browser, and the loops used up the browser's connections. There is now one poller for the whole page; all bars (floating and embedded) are fed from it, once a second while something runs, every 6 s otherwise.
+- **Fix**: a job could be asked about before it was recorded ("no such activity"); it is now recorded before it starts.
+- **AI match on a company without data** (for example 東亜道路工業, which has only an industry hypothesis): *AI match best pairs* / *AI match company's top 5* used to finish in zero seconds with nothing. Now the job fetches that company's data first (profile, financial reference, news, industry prior, and OpenAlex / web search when their keys are set), scores it against every team, and AI-matches the best pairs, with progress for each phase. When the company still has no real signal, the match is made on the industry hypothesis, the pair row is tagged **hypothesis only**, and the message says what is missing (OpenAlex key, web-search provider, EDINET key). If not even a hypothesis exists it says so instead of finishing silently.
+- Completion messages of the background buttons stay on screen long enough to read.
 
 ### v0.5.9
 - **Fix**: the **Prospects** tab (and every match) was very slow on a real database: each of the 52 capability cards was re-tagged by regular expressions for every company, so the page took 14 s (50 s with *include hypothesis-only companies*) and looked dead. Tags and keyword patterns are now cached and the capability index is built once: the same page is about 30 times faster, and so are AI matches and the light matchmaking pass.

@@ -166,3 +166,47 @@ def test_ui_ships_progress_panel_and_no_stale_label():
     assert "views-g.js" in idx and "watchActivity" in g and "/api/activity" in g and "#activity" in css and ".pbar" in css
     assert "llmChip" in core and "health.llm.available?('LLM: '" not in core and "AbortController" in core
     assert "watchActivity" in f and "up to a minute" not in f
+
+
+# ---- v0.5.10: a company without real signals, and one poller for all bars -------------------------------------------------------------------------
+def test_ai_match_on_company_without_data_fetches_scores_and_says_what_is_missing(monkeypatch):
+    from bridge import discovery
+    from bridge.collectors import companyintel
+    from test_v05 import make_company
+    make_company("JP-8401", "84010", "東亜道路工業テスト")
+    with db.db() as con:
+        con.execute("UPDATE companies SET industry33='化学' WHERE id='JP-8401'")
+        con.execute("DELETE FROM needs WHERE company_id='JP-8401'"); con.execute("DELETE FROM pair_scores WHERE company_id='JP-8401'")
+    monkeypatch.setattr(companyintel, "enrich", lambda c, srcs=None, **k: {"wikipedia": {"status": "ok"}})
+    monkeypatch.setattr(config, "OPENALEX_API_KEY", ""); monkeypatch.setattr(config, "SEARCH_PROVIDER", "none")
+    monkeypatch.setattr(config, "MATCH_PROMISING", 0.0)
+    with activity.track("t:nodata", "AI match best pairs"):
+        out = matchmaker.run_for("JP-8401", stage="deep", limit=2)
+        a = activity.get("t:nodata")
+    assert out["fetch"]["real_signals"] == 0 and out["fetch"]["hypotheses"] >= 1 and any("OpenAlex" in n for n in out["fetch"]["notes"])
+    assert out["deep"]["pairs"] >= 1 and out["deep"]["deep_done"] >= 1
+    assert out["notes"] and "hypothesis" in out["notes"][0]
+    p = matchmaker.pairs(company="JP-8401")[0]
+    assert p["deep"]["hypothesis_only"] is True and a["pct"] >= 40
+    assert len(matchmaker.pairs(company="JP-8401")) >= 1
+    assert discovery.fetch_company("JP-8401")["company"]
+
+
+def test_company_with_no_signal_at_all_explains_instead_of_finishing_silently(monkeypatch):
+    from bridge.collectors import companyintel
+    from test_v05 import make_company
+    make_company("JP-8402", "84020", "無信号株式会社")
+    with db.db() as con:
+        con.execute("UPDATE companies SET industry33='存在しない業種' WHERE id='JP-8402'")
+        con.execute("DELETE FROM needs WHERE company_id='JP-8402'"); con.execute("DELETE FROM pair_scores WHERE company_id='JP-8402'")
+    monkeypatch.setattr(companyintel, "enrich", lambda c, srcs=None, **k: {})
+    out = matchmaker.run_for("JP-8402", stage="deep", limit=2)
+    assert out["deep"]["pairs"] == 0 and any("No pair could be built" in n for n in out["notes"])
+
+
+def test_ui_has_a_single_shared_poller():
+    from pathlib import Path
+    st = Path(__file__).resolve().parent.parent / "bridge" / "static"
+    g = (st / "views-g.js").read_text()
+    assert "ACT.busy" in g and "ACT.watchers" in g and "setTimeout(poll," not in g       # one chain, no per-bar polling loops
+    assert g.count("api('/api/activity?recent=120')") == 1 and "ACT.again" in g

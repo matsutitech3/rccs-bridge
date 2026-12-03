@@ -10,7 +10,7 @@ async function api(path,opt){const o=opt&&opt.body!==undefined?{method:opt.metho
  if(o.method==='POST'&&typeof pokeActivity==='function'&&!path.startsWith('/api/activity'))setTimeout(pokeActivity,700);
  if(!r.ok){let t=await r.text();try{t=JSON.parse(t).detail||t}catch(e){}throw new Error(typeof t==='string'?t:JSON.stringify(t))}
  const ct=r.headers.get('content-type')||'';return ct.includes('json')?r.json():r.text()}
-function toast(msg,bad){const t=h('div',{class:bad?'bad':''},msg);$('#toast').append(t);setTimeout(()=>t.remove(),bad?9000:4000)}
+function toast(msg,bad){const t=h('div',{class:bad?'bad':''},msg);$('#toast').append(t);setTimeout(()=>t.remove(),bad?9000:Math.min(15000,Math.max(4000,String(msg).length*70)))}
 const fail=e=>toast(String(e.message||e),true);
 const fmtDate=ts=>ts?new Date(ts*1000).toLocaleDateString():'never';
 const ago=ts=>{if(!ts)return 'never';const d=(Date.now()/1000-ts)/86400;return d<1?'today':d<2?'yesterday':Math.round(d)+' days ago'};

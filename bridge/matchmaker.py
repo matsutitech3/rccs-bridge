@@ -44,9 +44,17 @@ def _team_models(con) -> dict[str, dict]:
     return by
 
 
-def _company_models(con) -> dict[str, dict]:
-    """Per company with real (non-synthesized) signals: noisy-or archetype profile, strongest grade, and text of its best signals."""
+def _company_models(con, hypotheses_for: tuple | list = ()) -> dict[str, dict]:
+    """Per company with real (non-synthesized) signals: noisy-or archetype profile, strongest grade, and text of its best signals.
+    `hypotheses_for`: companies a person asked about by name that have NO real signal yet; their synthetic hypotheses (grade E) are used so the pair can still be
+    matched, and the result is labelled hypothesis-only. The scheduled passes never pass it."""
     rows = db.rows(con, "SELECT id, company_id, grade, title, text, archetypes_json FROM needs WHERE company_id IS NOT NULL AND synthetic=0 ORDER BY id DESC")
+    if hypotheses_for:
+        have = {r["company_id"] for r in rows}
+        want = [c for c in hypotheses_for if c not in have]
+        if want:
+            q = ",".join("?" * len(want))
+            rows += db.rows(con, f"SELECT id, company_id, grade, title, text, archetypes_json FROM needs WHERE company_id IN ({q}) AND synthetic=1 ORDER BY id DESC", tuple(want))
     out: dict[str, dict] = {}
     for n in rows:
         m = out.setdefault(n["company_id"], {"arch": {}, "needs": [], "best_w": 0.0})
@@ -74,13 +82,13 @@ def _best_need(cm: dict, tarch: dict[str, float]) -> int | None:
     return best if bv > 0 else (cm["needs"][0]["id"] if cm["needs"] else None)
 
 
-def light(company_ids: list[str] | None = None, top: int | None = None) -> dict:
+def light(company_ids: list[str] | None = None, top: int | None = None, hypotheses: bool = False) -> dict:
     """All companies with real signals x all teams. Returns the run summary; `pair_scores` is updated in place."""
     t0 = db.now()
     top = top or config.MATCH_TOP_TEAMS
     with db.db() as con:
         teams = _team_models(con)
-        comps = _company_models(con)
+        comps = _company_models(con, tuple(company_ids or ()) if hypotheses else ())
     if company_ids is not None:
         comps = {k: v for k, v in comps.items() if k in set(company_ids)}
     tids = [t for t, m in teams.items() if m["arch"]]
@@ -211,11 +219,13 @@ def deep(limit: int | None = None, use_llm: bool | None = None) -> dict:
     return {"deep_done": done, "errors": errors, "budget_left_hour": max(0, left - done - errors), "redundant": stats.get("redundant", 0), "notes": notes[:5]}
 
 
-def _store_deep(res: dict, r: dict, fp: str) -> dict:
+def _store_deep(res: dict, r: dict, fp: str, hypothesis_only: bool = False) -> dict:
     rank = next((x["rank"] for x in res["ranking"] if x["team_id"] == r["team_id"]), None)
     in_comp = any(m["team_id"] == r["team_id"] for m in res["composition"]["teams"])
     detail = {"mode": res["mode"], "quadrant": res["quadrant"], "priority": res["priority"], "team_rank": rank, "in_composition": in_comp,
               "topic": (res.get("proposal") or {}).get("topic", ""), "warnings": res.get("warnings", [])[:3]}
+    if hypothesis_only:
+        detail["hypothesis_only"] = True
     with db.db() as con:
         con.execute("UPDATE pair_scores SET deep_status='done', deep_match_id=?, deep_at=?, deep_score=?, deep_detail=?, deep_fp=? WHERE company_id=? AND team_id=?",
                     (res["match_id"], db.now(), res["priority"], json.dumps(detail, ensure_ascii=False), fp, r["company_id"], r["team_id"]))
@@ -240,7 +250,7 @@ def deep_pair(company_id: str, team_id: str, use_llm: bool | None = True) -> dic
     try:
         res = matcher.run_match(need_id=nid, use_llm=use_llm)
         r["best_need_id"] = nid
-        detail = _store_deep(res, r, fp)
+        detail = _store_deep(res, r, fp, hypothesis_only=cm is None)
         status, n_err = "ok", 0
     except Exception as e:
         with db.db() as con:
@@ -264,6 +274,19 @@ def run_for(company_id: str = "", team_id: str = "", stage: str = "light", limit
     if stage in ("light", "both"):
         out["light"] = light([company_id]) if company_id else light()  # a team's pairs live in each company's top list, so a team re-score is a light pass
     if stage in ("deep", "both"):
+        if company_id and not team_id:
+            with db.db() as con:
+                have = con.execute("SELECT COUNT(*) FROM pair_scores WHERE company_id=?", (company_id,)).fetchone()[0]
+            if not have:  # nothing to match yet: fetch what can be fetched for this company, score it, and say plainly what is missing
+                from . import discovery
+                activity.report("This company has no matches yet: fetching its data first", pct=1, pct_to=30, expected_s=30)
+                with activity.slot(0, 35, "Fetching data"):
+                    out["fetch"] = discovery.fetch_company(company_id)
+                activity.report("Scoring the company against every team", pct=35, pct_to=40, expected_s=2)
+                out["light"] = light([company_id], hypotheses=True)
+                if not out["fetch"].get("real_signals"):
+                    out["notes"] = [f"{out['fetch']['company']} has no real signal (only industry hypotheses): matched on the hypothesis, so treat the result as a starting point. "
+                                    + "; ".join(out["fetch"]["notes"][:3])]
         with db.db() as con:
             where, args = ("company_id=?", (company_id,)) if company_id else ("team_id=?", (team_id,))
             if company_id and team_id:
@@ -271,15 +294,19 @@ def run_for(company_id: str = "", team_id: str = "", stage: str = "light", limit
             rows = db.rows(con, f"SELECT company_id, team_id FROM pair_scores WHERE {where} AND (promising=1 OR best_need_id IS NOT NULL) ORDER BY light_score DESC LIMIT ?", args + (max(1, min(limit, 20)),))
         done, errs = 0, []
         exp = activity.expected("pair:deep", 22)
+        base = 40.0 if "fetch" in out else 0.0   # the data-fetching phase of a company without data takes the first 40% of the bar
+        span = lambda k: base + (100.0 - base) * k / max(1, len(rows))
         for i, r in enumerate(rows):
-            activity.report(f"Pair {i + 1} of {len(rows)}: {r['company_id']} × {r['team_id']}", done=i, total=len(rows), expected_s=exp, message=f"{done} done, {len(errs)} failed")
+            activity.report(f"Pair {i + 1} of {len(rows)}: {r['company_id']} × {r['team_id']}", done=i, total=len(rows), pct=span(i), pct_to=span(i + 1), expected_s=exp, message=f"{done} done, {len(errs)} failed")
             try:
-                with activity.slot(100.0 * i / len(rows), 100.0 * (i + 1) / len(rows), f"Pair {i + 1}/{len(rows)} {r['company_id']} × {r['team_id']}"):
+                with activity.slot(span(i), span(i + 1), f"Pair {i + 1}/{len(rows)} {r['company_id']} × {r['team_id']}"):
                     deep_pair(r["company_id"], r["team_id"])
                 done += 1
             except Exception as e:
                 errs.append(f'{r["company_id"]}/{r["team_id"]}: {e}'[:160])
         out["deep"] = {"deep_done": done, "errors": errs, "pairs": len(rows)}
+        if not rows:
+            out.setdefault("notes", []).append("No pair could be built: the company has no signal at all, or no R-CCS team shares a theme with it. Fetch more data (Settings: OpenAlex key, web search, EDINET key) and try again.")
     return out
 
 

@@ -92,6 +92,48 @@ def run_cycle(sources: list[str] | None = None, per_day: int | None = None, sear
     return summary
 
 
+def fetch_company(cid: str) -> dict:
+    """Fetch what can be fetched for ONE company right now (the 'AI match' button on a company with no data): profile, financial reference and news
+    (companyintel, every request through netpolicy), then the discovery sources that are configured (prior always; OpenAlex needs its key, web search its
+    provider). Reports progress; contacts nobody. Returns what was found and, when there is still no real signal, why."""
+    from . import activity
+    from .collectors import companyintel
+    with db.db() as con:
+        c = db.rows(con, "SELECT * FROM companies WHERE id=?", (cid,))
+    if not c:
+        raise KeyError(f"company {cid} not found")
+    c = c[0]
+    out: dict = {"company": c["name_ja"] or c["name_en"] or cid, "notes": []}
+    activity.report("Fetching profile, financial reference and news", pct=3, pct_to=45, expected_s=25)
+    try:
+        r = companyintel.enrich(c, None)
+        out["enrich"] = {k: v.get("status") for k, v in r.items()}
+    except Exception as e:
+        out["notes"].append(f"profile/news fetch failed: {type(e).__name__}: {e}"[:200])
+    got = 0
+    for src, step in (("prior", "Adding the industry prior (a labelled hypothesis, not a company statement)"), ("openalex", "Searching OpenAlex for the company's research"), ("web", "Searching the web for the company's stated needs")):
+        if src == "openalex" and not config.OPENALEX_API_KEY:
+            out["notes"].append("OpenAlex key not set (Settings): no research-paper signals")
+            continue
+        if src == "web" and config.SEARCH_PROVIDER == "none":
+            out["notes"].append("no web-search provider set (Settings): no web signals")
+            continue
+        activity.report(step, pct=45 if src == "prior" else 60, pct_to=60 if src == "prior" else 85, expected_s=8)
+        try:
+            n = prior.add_prior(c) if src == "prior" else (openalex.discover(c)["new"] if src == "openalex" else websearch.discover(c)["new"])
+            _mark(cid, src, "ok", n)
+            got += n
+        except Exception as e:
+            _mark(cid, src, "error", 0, f"{type(e).__name__}: {e}")
+            out["notes"].append(f"{src}: {type(e).__name__}: {e}"[:200])
+    activity.report("Saving the company profile", pct=88, pct_to=95)
+    snapshot(cid)
+    with db.db() as con:
+        out["real_signals"] = con.execute("SELECT COUNT(*) FROM needs WHERE company_id=? AND synthetic=0", (cid,)).fetchone()[0]
+        out["hypotheses"] = con.execute("SELECT COUNT(*) FROM needs WHERE company_id=? AND synthetic=1", (cid,)).fetchone()[0]
+    return out
+
+
 def snapshot_all() -> int:
     with db.db() as con:
         ids = [r[0] for r in con.execute("SELECT DISTINCT company_id FROM needs WHERE company_id IS NOT NULL")]
