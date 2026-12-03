@@ -1,4 +1,4 @@
-# R-CCS Bridge — Operating manual (v0.5.4, 2026-12-03)
+# R-CCS Bridge — Operating manual (v0.5.6, 2026-12-03)
 
 R-CCS Bridge matches R-CCS research assets (capability cards of each team) with industry needs and scores proposals. It runs on this PC in Docker and is used in the browser at **http://127.0.0.1:8080**. Nothing is ever sent to a company or a person; every external-facing output ends at a human decision.
 
@@ -146,13 +146,13 @@ Every request to an outside service passes a shared gate: a minimum gap between 
 - Nothing here contacts a company or a PI. Scores, the threshold and the budget (Settings → Matchmaking) are placeholders until calibrated with replay evidence. Draft-only teams match on page text alone, so treat those pairs as weaker leads.
 - Matchmaking needs companies with **real** signals, which come from the EDINET key (Settings → Company sources) and the company discovery jobs. Until then the tab says no matches yet.
 
-### Shortcuts and on-demand matching (new in v0.5.4)
+### Shortcuts and on-demand matching (new in v0.5.4, photo gallery in v0.5.5)
 - **AI match now** on every pair in the Matchmaking tab runs the full match for that one pair immediately with the AI model routed to the match tasks (heuristic if none is configured). It ignores the 14-day skip and the hourly budget because a person asked for it, but it is counted in "dives this hour". Takes up to a minute; the row refreshes with quadrant, priority, team rank and topic. **Open full match** shows the stored ranking, composition and proposal.
 - **Re-score company** re-runs the light pass for that company (instant, no AI). **AI match company's top 5** runs the full match on its best five pairs in the background. The same buttons (*AI match best pairs*, *Re-score*) sit under the header of every team and every company page.
 - Each pair row has links: team, company, the need it was matched on (opens the Match tab with it), the team's news, the R-CCS team page, the company site, the Fugaku results navigator and the principal's Scholar search. Team and company pages have a **Shortcuts** card with more (dblp, Kabutan, Yahoo! Finance JP, news search, mentions on the R-CCS site, and the latest R-CCS news about the team).
 - The **Quick actions** bar (Match and Matchmaking tabs) runs matching now and links to the Fugaku results navigator, major achievements, research highlights, the HPCI publications database, R-CCS press releases and the photo gallery.
 - **Fugaku results (AI)** is R-CCS's *Supercomputer Report Navigator*, the generative-AI (RAG) service for exploring research outcomes on Fugaku and other Japanese supercomputers. It documents no query parameters, so the link opens its front page and the team and principal name is copied to your clipboard to paste into it. Research without a press release is in the HPCI publications database.
-- **R-CCS news tab**: news, press releases and Fugaku research highlights collected from the public R-CCS lists, each linked to the teams, principals and members it names, with the entry's own picture where it has one. Filter by text, team or kind; *Update now* starts a collection run (Settings → Schedule: switch it off, entry pages per run, years of archive followed). The pictures belong to RIKEN, and R-CCS asks for permission before photos are used or reproduced: they are cached for display inside this tool only, so link to the entry rather than copying the picture. Search also covers these entries ("R-CCS news").
+- **R-CCS news tab**: news, press releases and Fugaku research highlights collected from the public R-CCS lists, each linked to the teams, principals and members it names, with the entry's own picture where it has one. Filter by text, team or kind; *Update now* starts a collection run (Settings → Schedule: switch it off, entry pages per run, years of archive followed). The pictures belong to RIKEN, and R-CCS asks for permission before photos are used or reproduced: they are cached for display inside this tool only, so link to the entry rather than copying the picture. Search also covers these entries ("R-CCS news"). Most R-CCS news pages carry no picture of their own (only the generic site logo, which is ignored), so entries without a thumbnail are normal. The **R-CCS photo gallery** strip (News tab and front page) shows photographs from the gallery page, refreshed weekly by the *media* job; each links to the gallery.
 
 ### Pictures
 The front page (**Match** tab) has a banner with the live R-CCS home-page pictures, a few figures, the best matches drawn as a network (teams with their principal's portrait on the left, companies with their logo on the right; line width is the score, blue lines have an AI deep-dive; click a node to open it) and a mosaic of the divisions with their principals. Portraits and logos also appear in the team and company lists and pages and on the matchmaking cards; the team page shows its research figure under *Overview*.
@@ -190,6 +190,12 @@ Match → choose a need (or write one) → **Run match**. You get the detected p
 | Companies tab is empty | Status → *Download & load JPX + EDINET lists*. |
 
 ## 10. What changed
+
+### v0.5.6
+- Photo gallery: the gallery's own small thumbnails (RIKYU, ROQUO, …) are preferred, so pictures fit the 700 kB limit; up to 16 photographs.
+
+### v0.5.5
+- **R-CCS photo gallery** photographs cached by the media job (weekly) and shown as a strip on the News tab and front page, always beside a link to the gallery and the usage notice.
 
 ### v0.5.4
 - **AI match now** button per pair (forced, immediate, with the AI model), plus *Re-score company*, *AI match company's top 5*, and the same actions on team and company pages; API `POST /api/matchmaking/pair/ai` and `/api/matchmaking/for`.

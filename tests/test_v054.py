@@ -155,3 +155,11 @@ def test_newsroom_search_kind_and_job_registered():
     search.ensure_fresh(("press",), force=True)
     assert [g["kind"] for g in search.search("venus")["groups"]] == ["press"]
     assert "news" in scheduler.JOBS and scheduler.JOBS["news"][1] == 6.0
+
+
+def test_gallery_images_keep_photographs_only():
+    from bridge import media
+    html = ('<img src="/en/assets/uploads/sites/2/2020/12/fugaku-photo1.jpg" alt="Fugaku"><img src="/en/assets/uploads/sites/2/2021/03/logo.png">'
+            '<img src="/en/assets/img/common/icon.svg"><img src="/en/assets/uploads/sites/2/2020/12/fugaku-photo1.jpg"><img src="/en/assets/uploads/sites/2/2021/01/ibm_kobe.jpg" alt="Kobe"><img src="/en/outreach/thumb_rikyu-photo1-en.png" alt="RIKYU">')
+    got = media.gallery_images(html, "https://www.r-ccs.riken.jp/en/outreach/photos/")
+    assert [u.rsplit("/", 1)[1] for u, _ in got] == ["thumb_rikyu-photo1-en.png", "fugaku-photo1.jpg", "ibm_kobe.jpg"] and got[1][1] == "Fugaku"

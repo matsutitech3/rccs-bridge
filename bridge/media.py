@@ -215,6 +215,43 @@ def refresh_site(client: httpx.Client) -> dict:
     return {"heroes": len(heroes)}
 
 
+GALLERY = "https://www.r-ccs.riken.jp/en/outreach/photos/"
+GALLERY_MAX = 16
+
+
+def gallery_images(html: str, base: str) -> list[tuple[str, str]]:
+    """(url, alt) of the photographs on the R-CCS photo-gallery page: uploads only, no logos, icons or navigation graphics."""
+    out: list[tuple[str, str]] = []
+    for i in _parse(html).imgs:
+        u = _abs(base, i["src"])
+        path = urlparse(u).path if u else ""
+        if not u or not ("/assets/uploads/" in path or "/outreach/thumb_" in path) or re.search(r"(?i)logo|icon|banner|ogp|/common/|[-_]sp[-_.]", path):
+            continue
+        if u not in [x[0] for x in out]:
+            out.append((u, i["alt"].strip()))
+    out.sort(key=lambda x: "thumb_" not in x[0])  # the gallery's own thumbnails are small; full-size photographs may exceed the size cap, so they come after
+    return out[:GALLERY_MAX]
+
+
+def refresh_gallery(client: httpx.Client) -> dict:
+    """Weekly: register the photographs of the R-CCS photo gallery as site/rccs photo1..N. RIKEN asks for permission before photos are used or
+    reproduced, so they are shown inside the tool only, always beside a link to the gallery."""
+    from .collectors.companyintel import safe_get
+    with db.db() as con:
+        last = con.execute("SELECT checked_at, status FROM media_checks WHERE owner_kind='site' AND owner_id='gallery'").fetchone()
+    if last and db.now() - last["checked_at"] < (7 if last["status"] == "ok" else 1) * 86400:
+        return {}
+    got = safe_get(GALLERY, client)
+    if not got:
+        mark_check("site", "gallery", "error", "gallery page not readable (robots.txt / network)")
+        return {"photos": 0}
+    imgs = gallery_images(got[1], got[0])
+    for n, (u, alt) in enumerate(imgs, 1):
+        register("site", "rccs", f"photo{n}", u, got[0], label=alt)
+    mark_check("site", "gallery", "ok" if imgs else "none", f"{len(imgs)} photographs")
+    return {"photos": len(imgs)}
+
+
 # ------------------------------------------------------------------------------------------------------------------ fetch
 def download(url: str, client: httpx.Client, hops: int = 3) -> tuple[tuple[bytes, str] | None, str]:
     """((bytes, content_type) | None, reason). Public hosts only, robots.txt honoured, every redirect re-checked, size capped, content sniffed."""
@@ -339,6 +376,7 @@ def run_cycle(client: httpx.Client | None = None) -> dict:
             last = con.execute("SELECT checked_at, status FROM media_checks WHERE owner_kind='site' AND owner_id='rccs'").fetchone()
         if not last or db.now() - last["checked_at"] > (7 if last["status"] == "ok" else 1) * 86400:
             out.update(refresh_site(c))
+        out.update(refresh_gallery(c))
         out.update(discover_teams(c, config.MEDIA_TEAMS_PER_CYCLE))
         out.update(discover_companies(c, config.MEDIA_COMPANIES_PER_CYCLE))
         out.update(fetch_pending(c, config.MEDIA_FETCH_PER_CYCLE))

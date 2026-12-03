@@ -84,6 +84,16 @@ async function quickBar(){
 const _match0=VIEWS.match;
 VIEWS.match=async m=>{if(HP.get('mid')){const r=await api('/api/matches/'+encodeURIComponent(HP.get('mid')));m.append(h('div',{class:'card'},h('div',{class:'row between'},h('b',{},'Stored match #'+HP.get('mid')),h('a',{href:'#tab=matchmaking'},'← back to matchmaking'))),resultView(r));return}
  await _match0(m);try{const qb=await quickBar(),first=m.querySelector('.heroban');if(first)first.after(qb);else m.prepend(qb)}catch(e){}
- try{const d=await api('/api/newsroom?k=4');if(d.items.length){const tail=[...m.children].find(x=>x.querySelector&&x.querySelector('.mosaic'));const card=h('div',{class:'card'},h('div',{class:'row between'},h('h2',{},'Latest from R-CCS'),h('a',{href:'#tab=newsroom'},'all news →')),d.items.map(newsRow));tail?tail.before(card):m.append(card)}}catch(e){}};
+ try{const d=await api('/api/newsroom?k=4');if(d.items.length){const ps0=photoStrip();const tail=[...m.children].find(x=>x.querySelector&&x.querySelector('.mosaic'));const card=h('div',{class:'card'},h('div',{class:'row between'},h('h2',{},'Latest from R-CCS'),h('a',{href:'#tab=newsroom'},'all news →')),d.items.map(newsRow));tail?tail.before(card):m.append(card);if(ps0)card.after(ps0)}}catch(e){}};
 const _mm0=VIEWS.matchmaking;
 VIEWS.matchmaking=async m=>{await _mm0(m);try{m.prepend(await quickBar())}catch(e){}};
+
+/* ---- photographs from the R-CCS photo gallery (cached copies, shown beside a link: RIKEN's permission is needed to reuse them) ---- */
+function photoStrip(){
+ const ph=Object.entries(MEDIA.site.rccs||{}).filter(([r])=>/^photo\d+$/.test(r)).sort((a,b)=>parseInt(a[0].slice(5))-parseInt(b[0].slice(5)));
+ if(!ph.length)return null;
+ return h('div',{class:'card'},h('div',{class:'row between'},h('h2',{style:'margin:0'},'R-CCS photo gallery'),extA('Open the gallery','https://www.r-ccs.riken.jp/en/outreach/photos/','Use, reproduction or modification of these photos needs RIKEN\'s permission')),
+  h('div',{class:'photos'},ph.map(([r,m])=>h('a',{href:'https://www.r-ccs.riken.jp/en/outreach/photos/',target:'_blank',rel:'noopener noreferrer',title:m.label||''},h('img',{src:`/api/media/site/rccs/${r}?v=${m.v}`,alt:m.label||'',loading:'lazy',onerror:e=>e.target.closest('a').remove()})))),
+  h('div',{class:'small mute',style:'margin-top:4px'},'Cached for display inside this tool only. The photographs belong to RIKEN: using or reproducing them elsewhere requires its permission.'))}
+const _news0=VIEWS.newsroom;
+VIEWS.newsroom=async m=>{await _news0(m);const ps=photoStrip();if(ps)m.append(ps)};
